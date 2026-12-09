@@ -1,26 +1,31 @@
 const STORAGE_KEY = "morningnote.notes.v1";
-const NOTE_WIDTH = 82;
-const NOTE_HEIGHT = 92;
 const EDGE_PADDING = 8;
+const TITLE_BUBBLE_VISIBLE_DURATION = 3 * 60 * 1000;
+const TITLE_BUBBLE_HIDDEN_DURATION = 30 * 1000;
 const NOTE_STYLES = [
-  { id: "sun", name: "พระอาทิตย์", icon: "☀", color: "#ffe58f" },
-  { id: "flower", name: "ดอกไม้", icon: "✿", color: "#ffc9bd" },
-  { id: "sparkle", name: "ประกายดาว", icon: "✦", color: "#d8d0ff" },
-  { id: "heart", name: "หัวใจ", icon: "♥", color: "#ffd0dd" },
-  { id: "leaf", name: "ใบไม้", icon: "❧", color: "#cce8c3" },
-  { id: "coffee", name: "กาแฟ", icon: "☕", color: "#e9c7a6" },
-  { id: "cloud", name: "เมฆ", icon: "☁", color: "#c9e6f4" },
-  { id: "music", name: "โน้ตดนตรี", icon: "♫", color: "#f5d1ef" },
+  { id: "paper-note", name: "กระดาษจดบันทึก", color: "#ffe4c2", propId: "paper-note" },
+  { id: "heart", name: "โน้ตหัวใจ", color: "#ffd0dd", propId: "sticky-heart" },
+  { id: "smile", name: "โน้ตหน้ายิ้ม", color: "#ffe58f", propId: "sticky-smile" },
 ];
 
+function getNoteDimensions(style) {
+  const prop = PROP_CATALOG.find((item) => item.id === style.propId);
+  if (!prop) throw new Error(`Unknown note prop: ${style.propId}`);
+  const scale = prop.scale ?? PROP_BASE_SCALE;
+  return { width: Math.round(prop.w * scale), height: Math.round(prop.h * scale) };
+}
+
+const NOTE_WIDTH = Math.max(...NOTE_STYLES.map((style) => getNoteDimensions(style).width));
+const NOTE_HEIGHT = Math.max(...NOTE_STYLES.map((style) => getNoteDimensions(style).height));
+
 const board = document.querySelector("#wall-surface");
+const scene = document.querySelector("#board");
 const notesContainer = document.querySelector("#notes");
-const addNoteButton = document.querySelector("#add-note");
-const trash = document.querySelector("#trash");
 const statusMessage = document.querySelector("#status-message");
 const noteCount = document.querySelector("#note-count");
 const emptyState = document.querySelector("#empty-state");
 const noteDialog = document.querySelector("#note-dialog");
+const noteEditorTitle = document.querySelector("#note-editor-title");
 const noteEditorText = document.querySelector("#note-editor-text");
 const noteEditorPaper = document.querySelector(".note-editor-paper");
 const noteStyleOptions = document.querySelector("#note-style-options");
@@ -29,9 +34,11 @@ const randomNoteStyleButton = document.querySelector("#random-note-style");
 let notes = loadNotes();
 let topZIndex = notes.reduce((highest, note) => Math.max(highest, note.zIndex), 0);
 let statusTimer;
+let statusTarget = null;
 let activeNoteId = null;
 let isCreatingNote = false;
 let draftStyleId = null;
+let editorReturnFocus = null;
 
 function getDefaultStyleId(id) {
   let hash = 0;
@@ -67,6 +74,7 @@ function loadNotes() {
     // Keep valid notes if one damaged entry was written by an older build or an interrupted save.
     return parsedNotes.filter(isValidNote).map((note) => ({
       ...note,
+      title: typeof note.title === "string" ? note.title : "",
       styleId: NOTE_STYLES.some((style) => style.id === note.styleId)
         ? note.styleId
         : getDefaultStyleId(note.id),
@@ -91,10 +99,26 @@ function saveNotes() {
 
 function showStatus(message) {
   window.clearTimeout(statusTimer);
-  statusMessage.textContent = message;
-  statusTimer = window.setTimeout(() => {
-    statusMessage.textContent = "";
+  if (statusTarget) {
+    statusTarget.textContent = "";
+    statusTarget.classList.remove("is-visible");
+  }
+
+  const catBubble = document.querySelector(
+    '.prop[data-type="lucky-cat"] .prop-notification-bubble',
+  );
+  statusTarget = catBubble ?? statusMessage;
+  statusTarget.textContent = message;
+  if (statusTarget !== statusMessage) statusTarget.classList.add("is-visible");
+
+  const target = statusTarget;
+  const timer = window.setTimeout(() => {
+    if (statusTimer !== timer) return;
+    target.textContent = "";
+    target.classList.remove("is-visible");
+    if (statusTarget === target) statusTarget = null;
   }, 3500);
+  statusTimer = timer;
 }
 
 function getNotePosition(index) {
@@ -125,41 +149,54 @@ function renderNotes() {
   emptyState.hidden = notes.length !== 0;
 }
 
+function getNoteTitle(note) {
+  const title = note.title.trim();
+  if (title) return title;
+  const firstLine = note.content.trim().split(/\r?\n/, 1)[0].trim();
+  return firstLine || "ไม่มีหัวข้อ";
+}
+
 function createNoteElement(note) {
+  const style = getNoteStyle(note.styleId);
+  const dimensions = getNoteDimensions(style);
   const element = document.createElement("article");
-  element.className = "note";
+  element.className = `note note--${style.id}`;
   element.dataset.noteId = note.id;
   element.style.left = `${note.x}px`;
   element.style.top = `${note.y}px`;
+  element.style.width = `${dimensions.width}px`;
+  element.style.height = `${dimensions.height}px`;
   element.style.zIndex = String(note.zIndex);
-  element.style.setProperty("--note-color", getNoteStyle(note.styleId).color);
+
+  const titleBubble = document.createElement("span");
+  titleBubble.className = "note-title-bubble";
+  titleBubble.textContent = getNoteTitle(note);
+  titleBubble.setAttribute("aria-hidden", "true");
+  element.addEventListener("pointerenter", () => element.classList.add("is-title-hovered"));
+  element.addEventListener("pointerleave", () => element.classList.remove("is-title-hovered"));
+  element.addEventListener("focusin", () => element.classList.add("is-title-focused"));
+  element.addEventListener("focusout", () => element.classList.remove("is-title-focused"));
 
   const grip = document.createElement("div");
   grip.className = "note-grip";
   grip.setAttribute("aria-label", "ลากเพื่อย้ายโน้ต");
-  grip.innerHTML = '<span class="grip-dots" aria-hidden="true">⠿</span><span class="grip-hint">ลากย้าย</span>';
+  grip.title = "ลากจากหมุดเพื่อย้ายโน้ต";
 
   const openButton = document.createElement("button");
   openButton.className = "note-open-button";
   openButton.type = "button";
-  openButton.setAttribute(
-    "aria-label",
-    note.content.trim() ? `เปิดโน้ต: ${note.content.trim().slice(0, 60)}` : "เปิดโน้ตเปล่า",
-  );
+  openButton.setAttribute("aria-label", `เปิดโน้ต: ${getNoteTitle(note)}`);
   openButton.addEventListener("click", () => openNoteEditor(note.id));
 
-  const icon = document.createElement("span");
-  icon.className = "note-icon";
-  icon.setAttribute("aria-hidden", "true");
-  icon.textContent = getNoteStyle(note.styleId).icon;
-
-  const preview = document.createElement("span");
-  preview.className = "note-preview-line";
-  preview.textContent = note.content.trim().split(/\r?\n/, 1)[0].slice(0, 14) || "โน้ต";
-  openButton.append(icon, preview);
+  const paper = new Image();
+  paper.className = "note-prop-image";
+  paper.src = `${PROP_ASSET_PATH}/${style.propId}.png`;
+  paper.alt = "";
+  paper.draggable = false;
+  openButton.append(paper);
 
   grip.addEventListener("pointerdown", (event) => startDragging(event, note, element, grip));
-  element.append(grip, openButton);
+  element.append(titleBubble, grip, openButton);
   return element;
 }
 
@@ -171,6 +208,7 @@ function startDragging(event, note, element, grip) {
   const pointerOffsetX = event.clientX - boardRect.left - note.x;
   const pointerOffsetY = event.clientY - boardRect.top - note.y;
   element.classList.add("is-dragging");
+  board.classList.add("is-note-dragging");
 
   note.zIndex = ++topZIndex;
   element.style.zIndex = String(note.zIndex);
@@ -180,12 +218,10 @@ function startDragging(event, note, element, grip) {
     if (moveEvent.pointerId !== event.pointerId) return;
     note.x = moveEvent.clientX - boardRect.left - pointerOffsetX;
     note.y = moveEvent.clientY - boardRect.top - pointerOffsetY;
-    clampNote(note, element);
     element.style.left = `${note.x}px`;
     element.style.top = `${note.y}px`;
 
-    const overTrash = isOverTrash(moveEvent.clientX, moveEvent.clientY);
-    trash.classList.toggle("is-active", overTrash);
+    scene.classList.toggle("is-delete-target", isUnderDesk(moveEvent.clientX, moveEvent.clientY));
   }
 
   function finishDragging(upEvent) {
@@ -194,19 +230,18 @@ function startDragging(event, note, element, grip) {
     window.removeEventListener("pointerup", finishDragging);
     window.removeEventListener("pointercancel", finishDragging);
     element.classList.remove("is-dragging");
-    trash.classList.remove("is-active");
+    board.classList.remove("is-note-dragging");
+    scene.classList.remove("is-delete-target");
 
-    if (upEvent.type !== "pointercancel" && isOverTrash(upEvent.clientX, upEvent.clientY)) {
+    if (upEvent.type !== "pointercancel" && isUnderDesk(upEvent.clientX, upEvent.clientY)) {
       deleteNote(note.id);
       showStatus("จบไปแล้วอีก 1 งาน เก่งมาก");
       return;
     }
 
-    if (upEvent.type === "pointercancel") {
-      clampNote(note, element);
-      element.style.left = `${note.x}px`;
-      element.style.top = `${note.y}px`;
-    }
+    clampNote(note, element);
+    element.style.left = `${note.x}px`;
+    element.style.top = `${note.y}px`;
     saveNotes();
   }
 
@@ -215,13 +250,14 @@ function startDragging(event, note, element, grip) {
   window.addEventListener("pointercancel", finishDragging);
 }
 
-function isOverTrash(clientX, clientY) {
-  const trashRect = trash.getBoundingClientRect();
+function isUnderDesk(clientX, clientY) {
+  const sceneRect = scene.getBoundingClientRect();
+  const zoneHeight = Math.max(40, Math.round(sceneRect.height * 0.06));
   return (
-    clientX >= trashRect.left &&
-    clientX <= trashRect.right &&
-    clientY >= trashRect.top &&
-    clientY <= trashRect.bottom
+    clientX >= sceneRect.left &&
+    clientX <= sceneRect.right &&
+    clientY >= sceneRect.bottom - zoneHeight &&
+    clientY <= sceneRect.bottom
   );
 }
 
@@ -261,8 +297,13 @@ function renderNoteStyleOptions() {
       button.type = "button";
       button.dataset.styleId = style.id;
       button.style.setProperty("--note-color", style.color);
-      button.textContent = style.icon;
-      button.setAttribute("aria-label", `ใช้ไอคอน${style.name}`);
+      button.title = style.name;
+      button.setAttribute("aria-label", `ใช้${style.name}`);
+      const preview = new Image();
+      preview.src = `${PROP_ASSET_PATH}/${style.propId}.png`;
+      preview.alt = "";
+      preview.draggable = false;
+      button.append(preview);
       button.addEventListener("click", () => updateNoteStyle(style.id));
       return button;
     }),
@@ -276,19 +317,22 @@ function openNoteEditor(noteId, creating = false) {
   activeNoteId = noteId;
   isCreatingNote = creating;
   draftStyleId = note.styleId;
+  noteEditorTitle.value = note.title;
   noteEditorText.value = note.content;
   renderNoteStyleOptions();
   updateNoteStyle(draftStyleId);
   noteDialog.showModal();
-  noteEditorText.focus();
+  (creating ? noteEditorTitle : noteEditorText).focus();
 }
 
 function closeNoteEditor(saved) {
   if (activeNoteId === null) return;
 
+  const noteId = activeNoteId;
   const editedNote = notes.find((note) => note.id === activeNoteId);
   const wasCreating = isCreatingNote;
   if (saved && editedNote) {
+    editedNote.title = noteEditorTitle.value.trim();
     editedNote.content = noteEditorText.value;
     editedNote.styleId = draftStyleId;
   } else if (wasCreating) {
@@ -298,24 +342,31 @@ function closeNoteEditor(saved) {
   activeNoteId = null;
   isCreatingNote = false;
   noteDialog.close();
-  saveNotes();
   renderNotes();
+  normalizeNotePositions();
 
   if (saved && editedNote) {
     notesContainer
       .querySelector(`[data-note-id="${CSS.escape(editedNote.id)}"] .note-open-button`)
       ?.focus({ preventScroll: true });
   } else {
-    addNoteButton.focus({ preventScroll: true });
+    const returnTarget = editorReturnFocus?.isConnected
+      ? editorReturnFocus
+      : notesContainer.querySelector(`[data-note-id="${CSS.escape(noteId)}"] .note-open-button`);
+    returnTarget?.focus({ preventScroll: true });
   }
+  editorReturnFocus = null;
 }
 
-function createNote() {
+function createNote(event) {
+  editorReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const position = getNotePosition(notes.length);
+  const sourceStyle = NOTE_STYLES.find((style) => style.propId === event.detail?.propId);
   const note = {
     id: crypto.randomUUID(),
+    title: "",
     content: "",
-    styleId: NOTE_STYLES[Math.floor(Math.random() * NOTE_STYLES.length)].id,
+    styleId: sourceStyle?.id ?? NOTE_STYLES[Math.floor(Math.random() * NOTE_STYLES.length)].id,
     ...position,
     zIndex: ++topZIndex,
   };
@@ -324,13 +375,12 @@ function createNote() {
   openNoteEditor(note.id, true);
 }
 
-addNoteButton.addEventListener("click", createNote);
+document.addEventListener("morningnote:create-note", createNote);
 document.querySelector("#save-note").addEventListener("click", () => closeNoteEditor(true));
 document.querySelector("#close-note").addEventListener("click", () => closeNoteEditor(true));
 document.querySelector("#cancel-note").addEventListener("click", () => closeNoteEditor(false));
 randomNoteStyleButton.addEventListener("click", () => {
-  const otherStyles = NOTE_STYLES.filter((style) => style.id !== draftStyleId);
-  const style = otherStyles[Math.floor(Math.random() * otherStyles.length)];
+  const style = NOTE_STYLES[Math.floor(Math.random() * NOTE_STYLES.length)];
   updateNoteStyle(style.id);
 });
 noteDialog.addEventListener("cancel", (event) => {
@@ -342,4 +392,13 @@ noteDialog.addEventListener("click", (event) => {
 });
 window.addEventListener("resize", normalizeNotePositions);
 
+function cycleNoteTitleBubbles() {
+  document.body.classList.add("note-bubbles-visible");
+  window.setTimeout(() => {
+    document.body.classList.remove("note-bubbles-visible");
+    window.setTimeout(cycleNoteTitleBubbles, TITLE_BUBBLE_HIDDEN_DURATION);
+  }, TITLE_BUBBLE_VISIBLE_DURATION);
+}
+
 renderNotes();
+cycleNoteTitleBubbles();

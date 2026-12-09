@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#34384e" />
     <meta name="description" content="พื้นที่จดโน้ตเล็ก ๆ ที่ขยับ จัดวาง และเก็บไว้ในเบราว์เซอร์ของคุณได้" />
     <title>Morningnote — กระดานโน้ตของคุณ</title>
-    <link rel="stylesheet" href="styles.css?v=2" />
+    <link rel="stylesheet" href="styles.css?v=14" />
     <script src="props.js" defer></script>
     <script src="app.js" defer></script>
     <script src="decor.js" defer></script>
@@ -17,16 +17,6 @@
         <span class="brand-mark" aria-hidden="true">✳</span>
         <span><strong>Morningnote</strong><small>วันนี้มีอะไรที่ต้องทำ จดไว้เลย</small></span>
       </a>
-      <div class="toolbar-actions">
-        <button class="decor-button" id="toggle-decor" type="button" aria-expanded="false" aria-controls="prop-dock">
-          <span aria-hidden="true">✦</span>
-          ตกแต่ง
-        </button>
-        <button class="add-note-button" id="add-note" type="button">
-          <span aria-hidden="true">+</span>
-          เพิ่มโน้ต
-        </button>
-      </div>
     </header>
 
     <main>
@@ -37,6 +27,16 @@
         aria-describedby="board-help">
         <div class="window-glow" aria-hidden="true"></div>
         <div class="props" id="props"></div>
+        <button
+          class="decor-button prop-add-button"
+          id="toggle-decor"
+          type="button"
+          aria-label="เพิ่มพร็อพ"
+          title="เพิ่มพร็อพ"
+          aria-expanded="false"
+          aria-controls="prop-dock">
+          <span aria-hidden="true">+</span>
+        </button>
         <div class="wall-frame">
           <div class="wall-surface" id="wall-surface">
             <div class="wall-caption" aria-hidden="true">
@@ -49,7 +49,7 @@
             <div class="notes" id="notes"></div>
             <div class="empty-state" id="empty-state" aria-hidden="true">
               <span class="empty-sparkle">✳</span>
-              <span>ผนังยังว่างอยู่ — เพิ่มโน้ตใบแรกได้เลย</span>
+              <span>วางพร็อพกระดาษหรือโน้ต แล้วคลิกเพื่อเขียนโน้ต</span>
             </div>
           </div>
         </div>
@@ -85,10 +85,6 @@
           </svg>
         </div>
 
-        <div class="trash" id="trash" aria-label="ลากโน้ตมาที่นี่เพื่อลบ">
-          <span aria-hidden="true">♲</span>
-          <span>ถังทิ้งโน้ต</span>
-        </div>
         <p class="status-message" id="status-message" role="status" aria-live="polite"></p>
       </section>
     </main>
@@ -104,11 +100,13 @@
             </div>
             <button class="note-editor-close" id="close-note" type="button" aria-label="บันทึกและปิด">×</button>
           </div>
-          <label class="note-editor-label" for="note-editor-text">เขียนสิ่งที่อยากจำ</label>
+          <label class="note-editor-label" for="note-editor-title">หัวข้อโน้ต</label>
+          <input id="note-editor-title" type="text" maxlength="48" placeholder="ตั้งชื่อสั้น ๆ ให้โน้ตนี้..." autocomplete="off" />
+          <label class="note-editor-label" for="note-editor-text">รายละเอียด</label>
           <textarea id="note-editor-text" placeholder="เริ่มเขียนความคิดของคุณตรงนี้..." autofocus></textarea>
           <div class="note-style-picker">
-            <span class="note-style-label">ไอคอนบนผนัง</span>
-            <div class="note-style-options" id="note-style-options" role="group" aria-label="เลือกรูปแบบไอคอน"></div>
+            <span class="note-style-label">รูปแบบโน้ต</span>
+            <div class="note-style-options" id="note-style-options" role="group" aria-label="เลือกรูปแบบโน้ตบนกระดาน"></div>
             <button class="random-note-style" id="random-note-style" type="button">สุ่ม</button>
           </div>
           <div class="note-editor-actions">
@@ -125,7 +123,7 @@
     <section class="dock" id="prop-dock" aria-label="คลังพร็อพตกแต่ง" hidden>
       <div class="dock-head">
         <div class="dock-tabs" id="dock-tabs" aria-label="หมวดพร็อพ"></div>
-        <p class="dock-hint">คลิกเพื่อวางในฉาก หรือลากไปวางเองได้ · ลากไปที่ถังเพื่อลบ</p>
+        <p class="dock-hint">จะตกแต่งยังไงเลือกได้เลยน้าาา</p>
         <button class="dock-close" id="dock-close" type="button" aria-label="ปิดคลังพร็อพ" title="ปิด">×</button>
       </div>
       <div class="dock-items" id="dock-items"></div>

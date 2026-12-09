@@ -1,5 +1,6 @@
 // รายการพร็อพทั้งหมด — ไฟล์ภาพอยู่ที่ props-assets/assets/props/<id>.png
 const PROP_ASSET_PATH = "props-assets/assets/props";
+const PROP_BASE_SCALE = 0.55;
 
 // w/h คือขนาดจริงของภาพ (px) ใช้คำนวณขนาดตอนวางในฉาก
 const PROP_CATEGORIES = [
@@ -21,7 +22,7 @@ const PROP_CATALOG = [
   { id: "eraser", name: "ยางลบ", cat: "stationery", w: 52, h: 71 },
   { id: "glue", name: "กาวแท่ง", cat: "stationery", w: 46, h: 153 },
   { id: "correction-tape", name: "เทปลบคำผิด", cat: "stationery", w: 116, h: 104 },
-  { id: "sticky-yellow", name: "กระดาษโน้ตเหลือง", cat: "paper", w: 82, h: 97 },
+  { id: "sticky-yellow", name: "โน้ตแพดสีเหลือง", cat: "paper", w: 82, h: 97 },
   { id: "sticky-rainbow", name: "กระดาษโน้ตหลายสี", cat: "paper", w: 70, h: 110 },
   { id: "clip-big", name: "คลิปหนีบใหญ่", cat: "stationery", w: 76, h: 103 },
   { id: "clip-small", name: "คลิปหนีบเล็ก", cat: "stationery", w: 50, h: 61 },
@@ -31,7 +32,7 @@ const PROP_CATALOG = [
   { id: "plant-green", name: "ต้นไม้ใบเขียว", cat: "decor", w: 488, h: 717, scale: 0.38 },
   { id: "lucky-cat", name: "แมวกวัก", cat: "decor", w: 104, h: 123 },
   { id: "notebook", name: "สมุดโน้ต", cat: "paper", w: 160, h: 191 },
-  { id: "notepad", name: "สมุดฉีก", cat: "paper", w: 130, h: 175 },
+  { id: "notepad", name: "สมุดจดโน้ต", cat: "paper", w: 130, h: 175 },
   { id: "calendar", name: "ปฏิทินตั้งโต๊ะ", cat: "paper", w: 199, h: 165 },
   { id: "photo-frame", name: "กรอบรูปพระอาทิตย์ตก", cat: "decor", w: 171, h: 153 },
   { id: "clipboard", name: "คลิปบอร์ด", cat: "paper", w: 148, h: 197 },

@@ -1,12 +1,28 @@
 // ระบบพร็อพตกแต่ง — วางของลงในฉาก ลากย้าย ย่อ/ขยาย พลิก และลบได้
-// ใช้ตัวแปรจาก app.js: trash, showStatus, isOverTrash
+// ใช้ตัวแปรจาก app.js: showStatus, isUnderDesk
 (() => {
   const STORAGE = "morningnote.props.v1";
-  const BASE_SCALE = 0.55;
   const MIN_SCALE = 0.3;
   const MAX_SCALE = 1.6;
   const MIN_VISIBLE = 24;
   const DRAG_START = 6;
+  const CAT_MOOD_MIN_INTERVAL = 25_000;
+  const CAT_MOOD_MAX_INTERVAL = 35_000;
+  const CAT_MOOD_MIN_DURATION = 3_000;
+  const CAT_MOOD_MAX_DURATION = 5_000;
+  const NOTE_PROP_IDS = new Set(["sticky-yellow", "paper-note", "sticky-smile", "sticky-heart"]);
+  const CAT_MOODS = [
+    { text: "เมี๊ยว~~", isHeart: false },
+    { text: "💖", isHeart: true },
+    { text: "สู้ๆ น้าา", isHeart: false },
+  ];
+  const PROP_ADDED_MESSAGES = [
+    (name) => `เอา ${name} มาทำอะยั๊ยหย๋อออ`,
+    (name) => `เอา ${name} ออกมาด้วย เลือกได้ดี`,
+    (name) => `หยิบ ${name} ออกมา ระวังทำหายน้าาา`,
+    (name) => `ว้าว มี ${name} เพิ่มแล้ว มุมนี้ครบเครื่องเลย!`,
+  ];
+  const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
   const catalog = new Map(PROP_CATALOG.map((d) => [d.id, d]));
   const scene = document.querySelector("#board");
@@ -17,6 +33,28 @@
   const itemsEl = document.querySelector("#dock-items");
   const closeBtn = document.querySelector("#dock-close");
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+  function requestNoteFromProp(propId) {
+    document.dispatchEvent(
+      new CustomEvent("morningnote:create-note", { detail: { propId } }),
+    );
+  }
+
+  function scheduleCatMood(el, bubble) {
+    window.setTimeout(() => {
+      if (!el.isConnected) return;
+
+      const mood = CAT_MOODS[randomInt(0, CAT_MOODS.length - 1)];
+      bubble.textContent = mood.text;
+      bubble.classList.toggle("is-heart", mood.isHeart);
+      bubble.classList.add("is-visible");
+      scheduleCatMood(el, bubble);
+
+      window.setTimeout(() => {
+        bubble.classList.remove("is-visible");
+      }, randomInt(CAT_MOOD_MIN_DURATION, CAT_MOOD_MAX_DURATION));
+    }, randomInt(CAT_MOOD_MIN_INTERVAL, CAT_MOOD_MAX_INTERVAL));
+  }
 
   let props = load();
   let topZ = props.reduce((highest, p) => Math.max(highest, p.z), 0);
@@ -58,9 +96,11 @@
   function save() {
     try {
       localStorage.setItem(STORAGE, JSON.stringify(props));
+      return true;
     } catch (error) {
       console.error("Could not save props.", error);
       showStatus("บันทึกพร็อพไม่สำเร็จ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์");
+      return false;
     }
   }
 
@@ -97,9 +137,19 @@
     const el = document.createElement("div");
     el.className = "prop";
     el.dataset.propId = p.id;
+    el.dataset.type = def.id;
     el.tabIndex = 0;
     el.setAttribute("role", "button");
-    el.setAttribute("aria-label", `${def.name} — เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`);
+    el.setAttribute(
+      "aria-label",
+      NOTE_PROP_IDS.has(def.id)
+        ? `${def.name} — คลิกเพื่อเขียนโน้ตใหม่ หรือลากเพื่อย้าย`
+        : def.id === "sleeping-cat"
+          ? `${def.name} — แสดงข้อความเมี๊ยว กำลังใจ หรือหัวใจเป็นระยะ เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`
+          : def.id === "lucky-cat"
+            ? `${def.name} — แสดงข้อความแจ้งเตือน เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`
+          : `${def.name} — เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
+    );
 
     const img = new Image();
     img.src = `${PROP_ASSET_PATH}/${def.id}.png`;
@@ -116,7 +166,23 @@
       '<button type="button" data-action="larger" title="ขยาย" aria-label="ขยาย">+</button>' +
       '<button type="button" data-action="delete" class="is-danger" title="ลบ" aria-label="ลบพร็อพ">×</button>';
 
-    el.append(img, tools);
+    if (def.id === "lucky-cat") {
+      const bubble = document.createElement("span");
+      bubble.className = "prop-notification-bubble";
+      bubble.setAttribute("role", "status");
+      bubble.setAttribute("aria-live", "polite");
+      bubble.setAttribute("aria-atomic", "true");
+      el.append(img, bubble, tools);
+    } else if (def.id === "sleeping-cat") {
+      const bubble = document.createElement("span");
+      bubble.className = "prop-meow-bubble";
+      bubble.setAttribute("aria-hidden", "true");
+      el.append(img, bubble, tools);
+      scheduleCatMood(el, bubble);
+    } else {
+      el.append(img, tools);
+    }
+
     apply(p, el);
     return el;
   }
@@ -138,7 +204,7 @@
 
   function addProp(type, at) {
     const def = catalog.get(type);
-    const p = { id: crypto.randomUUID(), type, x: 0, y: 0, s: def.scale ?? BASE_SCALE, flip: false, z: ++topZ };
+    const p = { id: crypto.randomUUID(), type, x: 0, y: 0, s: def.scale ?? PROP_BASE_SCALE, flip: false, z: ++topZ };
     const { w, h } = sizeOf(p);
     if (at) {
       p.x = at.x - w / 2;
@@ -150,13 +216,17 @@
     }
     clampProp(p);
     props.push(p);
-    save();
+    const saved = save();
 
     const el = createElement(p);
     el.classList.add("is-new");
     el.addEventListener("animationend", () => el.classList.remove("is-new"), { once: true });
     layer.append(el);
     select(p.id);
+    if (saved) {
+      const message = PROP_ADDED_MESSAGES[randomInt(0, PROP_ADDED_MESSAGES.length - 1)];
+      showStatus(message(def.name));
+    }
     return { p, el };
   }
 
@@ -195,11 +265,14 @@
 
     function move(e) {
       if (e.pointerId !== event.pointerId) return;
+      if (Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) >= DRAG_START) {
+        justDragged = true;
+      }
       p.x = e.clientX - rect.left - offsetX;
       p.y = e.clientY - rect.top - offsetY;
       clampProp(p);
       apply(p, el);
-      trash.classList.toggle("is-active", isOverTrash(e.clientX, e.clientY));
+      scene.classList.toggle("is-delete-target", isUnderDesk(e.clientX, e.clientY));
     }
 
     function finish(e) {
@@ -208,11 +281,12 @@
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);
       el.classList.remove("is-dragging");
-      trash.classList.remove("is-active");
+      scene.classList.remove("is-delete-target");
+      if (justDragged) window.setTimeout(() => (justDragged = false), 0);
 
-      if (e.type !== "pointercancel" && isOverTrash(e.clientX, e.clientY)) {
+      if (e.type !== "pointercancel" && isUnderDesk(e.clientX, e.clientY)) {
         removeProp(p.id);
-        showStatus("ไม่ชอบหรออ เอาออกทะมายย");
+        showStatus("ไม่ชอบหย๋ออ เอาออกทะมาย");
         onFinish?.();
         return;
       }
@@ -225,7 +299,6 @@
     window.addEventListener("pointercancel", finish);
   }
 
-  // --- ปฏิสัมพันธ์กับพร็อพในฉาก ---
   layer.addEventListener("pointerdown", (event) => {
     const el = event.target.closest(".prop");
     if (!el || event.target.closest(".prop-tools") || event.button !== 0) return;
@@ -242,7 +315,16 @@
   layer.addEventListener("click", (event) => {
     const button = event.target.closest("[data-action]");
     const el = event.target.closest(".prop");
-    if (!button || !el) return;
+    if (!el) return;
+    if (justDragged) {
+      justDragged = false;
+      return;
+    }
+    if (!button && NOTE_PROP_IDS.has(el.dataset.type)) {
+      requestNoteFromProp(el.dataset.type);
+      return;
+    }
+    if (!button) return;
     const p = find(el.dataset.propId);
     if (!p) return;
 
@@ -252,7 +334,7 @@
       case "larger": rescale(p, 1.25); break;
       case "delete":
         removeProp(p.id);
-        showStatus("ไม่ชอบหรออ เอาออกทะมายย");
+        showStatus("ไม่ชอบหย๋ออ เอาออกทะมาย");
         break;
     }
   });
@@ -274,7 +356,7 @@
       save();
     } else if (event.key === "Delete" || event.key === "Backspace") {
       removeProp(p.id);
-      showStatus("ไม่ชอบหรออ เอาออกทะมายย");
+      showStatus("ไม่ชอบหย๋ออ เอาออกทะมาย");
     } else if (event.key === "+" || event.key === "=") {
       rescale(p, 1.25);
     } else if (event.key === "-") {
@@ -283,6 +365,7 @@
       flip(p);
     } else if (event.key === "Enter" || event.key === " ") {
       select(p.id);
+      if (NOTE_PROP_IDS.has(p.type)) requestNoteFromProp(p.type);
     } else {
       return;
     }
@@ -316,7 +399,8 @@
         button.type = "button";
         button.className = "dock-item";
         button.dataset.type = def.id;
-        button.title = `วาง${def.name}`;
+        const isNoteSource = NOTE_PROP_IDS.has(def.id);
+        button.title = isNoteSource ? `วาง${def.name} — คลิกเพื่อเขียนโน้ต` : `วาง${def.name}`;
 
         const img = new Image();
         img.src = `${PROP_ASSET_PATH}/${def.id}.png`;
@@ -327,6 +411,15 @@
         const label = document.createElement("span");
         label.textContent = def.name;
         button.append(img, label);
+        if (isNoteSource) {
+          button.classList.add("dock-item-note-source");
+          button.setAttribute("aria-label", `${def.name} — คลิกเพื่อสร้างโน้ต`);
+          const badge = document.createElement("span");
+          badge.className = "dock-note-badge";
+          badge.setAttribute("aria-hidden", "true");
+          badge.textContent = "✦";
+          button.append(badge);
+        }
         return button;
       }),
     );

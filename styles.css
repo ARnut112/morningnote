@@ -472,43 +472,12 @@ textarea {
   filter: drop-shadow(4px 6px 4px rgb(46 39 30 / 22%));
 }
 
-.trash {
-  position: absolute;
-  z-index: 5;
-  right: clamp(18px, 5vw, 70px);
-  bottom: 43px;
-  display: flex;
-  min-height: 49px;
-  align-items: center;
-  gap: 9px;
-  padding: 0 15px;
-  border: 1px solid rgb(99 75 54 / 22%);
-  border-radius: 12px;
-  background: rgb(245 239 225 / 93%);
-  box-shadow: 0 4px 9px rgb(45 32 23 / 16%);
-  color: #665a4d;
-  font-family: "Prompt", sans-serif;
-  font-size: 11px;
-  pointer-events: none;
-  transition: color 120ms ease, background 120ms ease, border-color 120ms ease, transform 120ms ease;
-}
-
-.trash span:first-child {
-  font-size: 19px;
-}
-
-.trash.is-active {
-  transform: scale(1.04);
-  border-color: #e5aaa4;
-  background: #fff0ed;
-  color: #a13e37;
-}
-
 .status-message {
   position: absolute;
   z-index: 6;
-  bottom: 28px;
-  left: clamp(18px, 4vw, 40px);
+  right: clamp(18px, 4vw, 40px);
+  bottom: clamp(48px, 8svh, 72px);
+  max-width: min(360px, calc(100vw - 120px));
   margin: 0;
   padding: 9px 13px;
   border: 1px solid var(--line);
@@ -517,6 +486,7 @@ textarea {
   box-shadow: 0 4px 12px rgb(35 35 30 / 6%);
   color: #58635a;
   font-size: 12px;
+  text-align: right;
   pointer-events: none;
 }
 
@@ -607,18 +577,10 @@ textarea {
     height: 64px;
   }
 
-  .trash {
-    right: 12px;
-    bottom: 32px;
-    min-height: 42px;
-    padding: 0 11px;
-    font-size: 10px;
-  }
-
   .status-message {
-    bottom: 14px;
-    left: 12px;
-    max-width: 47vw;
+    right: 12px;
+    bottom: calc(48px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 84px);
     font-size: 10px;
   }
 }
@@ -963,6 +925,33 @@ main {
   outline-offset: 2px;
 }
 
+.prop-add-button {
+  position: absolute;
+  z-index: 16;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: calc(18px + env(safe-area-inset-left));
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 22px;
+  transition: bottom 160ms, background 150ms ease, color 150ms ease;
+}
+
+.prop-add-button span {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.prop[data-type="sticky-yellow"],
+.prop[data-type="paper-note"],
+.prop[data-type="sticky-smile"],
+.prop[data-type="sticky-heart"] {
+  cursor: pointer;
+}
+
 .dock {
   position: fixed;
   z-index: 15;
@@ -1112,15 +1101,37 @@ main {
   white-space: nowrap;
 }
 
-/* เมื่อเปิดคลังพร็อพ ยกถังทิ้งโน้ตและข้อความสถานะขึ้นหนีคลัง */
-.trash,
-.status-message {
+.dock-item-note-source {
+  position: relative;
+  border-color: #ffe58f;
+  background: rgb(255 229 143 / 10%);
+}
+
+.dock-note-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid !important;
+  width: 19px;
+  height: 19px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffe58f;
+  box-shadow: 0 2px 5px rgb(20 24 38 / 30%);
+  color: #51493d;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ยกปุ่มคลังและข้อความสถานะขึ้นเมื่อเปิดคลังพร็อพ */
+.status-message,
+.prop-add-button {
   transition-property: bottom, color, background, border-color, transform;
   transition-duration: 160ms;
 }
 
-body.dock-open .trash {
-  bottom: 190px;
+body.dock-open .prop-add-button {
+  bottom: calc(190px + env(safe-area-inset-bottom));
 }
 
 body.dock-open .status-message {
@@ -1143,9 +1154,12 @@ body.dock-open .status-message {
     height: 88px;
   }
 
-  body.dock-open .trash,
   body.dock-open .status-message {
     bottom: 176px;
+  }
+
+  body.dock-open .prop-add-button {
+    bottom: calc(176px + env(safe-area-inset-bottom));
   }
 }
 
@@ -1158,70 +1172,168 @@ body.dock-open .status-message {
 
 /* Note tiles open into a full-size paper editor. */
 .note {
-  width: 82px;
-  height: 92px;
-  padding: 5px;
+  width: 50px;
+  height: 65px;
+  display: block;
   overflow: visible;
-  border: 1px solid rgb(112 95 56 / 18%);
-  border-radius: 3px 3px 9px 3px;
-  background: var(--note-color, #ffe58f);
-  box-shadow: 0 5px 13px rgb(22 28 43 / 28%), 0 1px 3px rgb(22 28 43 / 20%);
-  transition: box-shadow 150ms ease, transform 150ms ease;
-}
-
-.note:hover {
-  transform: translateY(-2px) rotate(-1deg);
-  box-shadow: 0 9px 17px rgb(22 28 43 / 30%), 0 2px 4px rgb(22 28 43 / 20%);
-}
-
-.note.is-dragging,
-.note.is-dragging:hover {
-  transform: rotate(2deg) scale(1.05);
-  box-shadow: 0 16px 25px rgb(22 28 43 / 32%);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: auto;
   transition: none;
 }
 
+.note:nth-child(3n + 2),
+.note:nth-child(3n) {
+  background: transparent;
+}
+
+.note.is-dragging {
+  box-shadow: none;
+}
+
+.note-title-bubble,
+.prop-meow-bubble,
+.prop-notification-bubble {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  width: max-content;
+  max-width: min(150px, calc(100vw - 32px));
+  padding: 6px 8px;
+  border: 2px solid #28304a;
+  background: #fff2bd;
+  box-shadow: 2px 2px 0 #28304a;
+  color: #28304a;
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: center;
+  transform: translate(-50%, 3px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 100ms steps(2, end), transform 100ms steps(2, end);
+  pointer-events: none;
+}
+
+.prop.tools-below .prop-meow-bubble,
+.prop.tools-below .prop-notification-bubble {
+  top: calc(100% + 7px);
+  bottom: auto;
+}
+
+.prop.is-selected:not(.is-dragging):not(.tools-below) .prop-meow-bubble,
+.prop.is-selected:not(.is-dragging):not(.tools-below) .prop-notification-bubble {
+  bottom: calc(100% + 58px);
+}
+
+.prop.is-selected:not(.is-dragging).tools-below .prop-meow-bubble,
+.prop.is-selected:not(.is-dragging).tools-below .prop-notification-bubble {
+  top: calc(100% + 58px);
+}
+
+.note-title-bubble::after,
+.prop-meow-bubble::after,
+.prop-notification-bubble::after {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #28304a;
+  border-bottom: 2px solid #28304a;
+  background: #fff2bd;
+  content: "";
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.prop.tools-below .prop-meow-bubble::after,
+.prop.tools-below .prop-notification-bubble::after {
+  top: -6px;
+  bottom: auto;
+  border: 0;
+  border-top: 2px solid #28304a;
+  border-left: 2px solid #28304a;
+}
+
+.prop-meow-bubble.is-heart {
+  color: #e85a74;
+  font-size: 15px;
+}
+
+body.note-bubbles-visible .note-title-bubble,
+.note.is-title-hovered .note-title-bubble,
+.note.is-title-focused .note-title-bubble,
+.prop-meow-bubble.is-visible,
+.prop-notification-bubble.is-visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  visibility: visible;
+}
+
 .note::before {
-  top: -5px;
-  left: calc(50% - 6px);
+  display: none;
+}
+
+.note-prop-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 4px 3px rgb(22 28 43 / 30%));
+  transition: transform 140ms ease, filter 140ms ease;
+}
+
+.note:hover .note-prop-image {
+  transform: translateY(-2px);
+  filter: drop-shadow(3px 6px 4px rgb(22 28 43 / 32%));
 }
 
 .note-grip {
-  min-height: 20px;
-  flex: 0 0 20px;
-  justify-content: center;
-  gap: 5px;
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  min-height: 0;
   margin: 0;
   padding: 0;
-  color: rgb(62 57 42 / 62%);
+  border-radius: 50%;
+  background: transparent;
+  transform: translateX(-50%);
   cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
-.grip-dots {
-  font-size: 13px;
-  line-height: 1;
+.note-grip:active {
+  cursor: grabbing;
 }
 
-.grip-hint {
-  font-family: "Prompt", sans-serif;
-  font-size: 8px;
-  opacity: .7;
+.note--heart .note-grip {
+  left: 78%;
+}
+
+.wall-surface.is-note-dragging {
+  overflow: visible;
 }
 
 .note-open-button {
-  display: flex;
+  display: block;
   width: 100%;
+  height: 100%;
   min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 0 2px 3px;
+  flex: none;
+  padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: 0;
   background: transparent;
-  color: #413d32;
   cursor: pointer;
 }
 
@@ -1230,27 +1342,24 @@ body.dock-open .status-message {
   outline-offset: 1px;
 }
 
-.note-icon {
-  display: grid;
-  width: 39px;
-  height: 39px;
-  place-items: center;
-  color: #51493d;
-  font-family: "Segoe UI Symbol", "Segoe UI Emoji", sans-serif;
-  font-size: 25px;
-  line-height: 1;
-  text-shadow: 0 1px rgb(255 255 255 / 54%);
-}
-
-.note-preview-line {
-  max-width: 100%;
-  overflow: hidden;
-  color: rgb(65 59 44 / 76%);
+.board.is-delete-target::after {
+  position: absolute;
+  z-index: 10;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  min-height: max(40px, 6svh);
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid rgb(255 244 217 / 55%);
+  background: linear-gradient(180deg, rgb(37 42 61 / 28%), rgb(37 42 61 / 82%));
+  color: #fff4d9;
+  content: "ปล่อยตรงนี้เพื่อลบ";
   font-family: "Prompt", sans-serif;
-  font-size: 8px;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12px;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgb(20 24 38 / 65%);
 }
 
 .note-dialog {
@@ -1366,6 +1475,30 @@ body.dock-open .status-message {
   font-size: 11px;
 }
 
+#note-editor-title {
+  width: 100%;
+  min-height: 40px;
+  flex: 0 0 auto;
+  margin: 8px 0 16px;
+  padding: 8px 10px;
+  border: 1px solid rgb(72 62 44 / 20%);
+  border-radius: 3px;
+  background: rgb(255 255 255 / 28%);
+  color: #383522;
+  font-family: "Prompt", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#note-editor-title::placeholder {
+  color: rgb(62 57 42 / 45%);
+}
+
+#note-editor-title:focus-visible {
+  outline: 2px solid rgb(86 77 53 / 35%);
+  outline-offset: 3px;
+}
+
 #note-editor-text {
   width: 100%;
   min-height: 190px;
@@ -1416,18 +1549,25 @@ body.dock-open .status-message {
 
 .note-style-option {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 40px;
+  height: 40px;
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid rgb(72 62 44 / 18%);
-  border-radius: 50%;
+  border-radius: 6px;
   background: var(--note-color);
   color: #51493d;
   cursor: pointer;
-  font-family: "Segoe UI Symbol", "Segoe UI Emoji", sans-serif;
-  font-size: 15px;
   transition: transform 120ms ease, outline-color 120ms ease;
+}
+
+.note-style-option img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
 .note-style-option:hover {
@@ -1501,6 +1641,7 @@ body.dock-open .status-message {
 }
 
 .note-editor-close:focus-visible,
+#note-editor-title:focus-visible,
 .note-style-option:focus-visible,
 .random-note-style:focus-visible,
 .note-cancel-button:focus-visible,
@@ -1537,8 +1678,8 @@ body.dock-open .status-message {
   }
 
   .note-style-option {
-    width: 28px;
-    height: 28px;
+    width: 34px;
+    height: 34px;
   }
 
   .note-editor-actions {
