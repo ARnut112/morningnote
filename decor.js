@@ -184,7 +184,7 @@
     );
 
     const img = new Image();
-    if (def.id !== "plant-green") img.src = `${PROP_ASSET_PATH}/${def.id}.png`;
+    img.src = `${PROP_ASSET_PATH}/${def.id}.png`;
     img.alt = "";
     img.draggable = false;
 
@@ -223,11 +223,6 @@
         `${def.name} — เวลา ${display.textContent} เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
       );
       el.append(img, display, tools);
-    } else if (def.id === "plant-green") {
-      const sprite = document.createElement("span");
-      sprite.className = "prop-sprite prop-sprite--plant-green";
-      sprite.setAttribute("aria-hidden", "true");
-      el.append(sprite, tools);
     } else {
       el.append(img, tools);
     }

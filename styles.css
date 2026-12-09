@@ -809,52 +809,6 @@ main {
   transition: transform 120ms ease, filter 120ms ease;
 }
 
-.prop-sprite--plant-green {
-  position: absolute;
-  inset: 0;
-  background-image: url("./props-assets/assets/props/plant-green-sprite.png");
-  background-repeat: no-repeat;
-  background-size: 400% 200%;
-  animation: prop-plant-green-frames 1.2s steps(1, end) infinite;
-  image-rendering: pixelated;
-  pointer-events: none;
-}
-
-@keyframes prop-plant-green-frames {
-  0%,
-  100% {
-    background-position: 0% 0%;
-  }
-
-  12.5% {
-    background-position: 33.333% 0%;
-  }
-
-  25% {
-    background-position: 66.667% 0%;
-  }
-
-  37.5% {
-    background-position: 100% 0%;
-  }
-
-  50% {
-    background-position: 0% 100%;
-  }
-
-  62.5% {
-    background-position: 33.333% 100%;
-  }
-
-  75% {
-    background-position: 66.667% 100%;
-  }
-
-  87.5% {
-    background-position: 100% 100%;
-  }
-}
-
 .prop-clock-display {
   position: absolute;
   z-index: 1;
@@ -1233,7 +1187,6 @@ body.dock-open .status-message {
 
 @media (prefers-reduced-motion: reduce) {
   .prop.is-new,
-  .prop-sprite--plant-green,
   .dock {
     animation: none;
   }
