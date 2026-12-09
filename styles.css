@@ -809,6 +809,28 @@ main {
   transition: transform 120ms ease, filter 120ms ease;
 }
 
+.prop-clock-display {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  display: block;
+  border: 2px solid #25283b;
+  background: #333650;
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 12%), inset -1px -1px 0 rgb(12 14 26 / 60%);
+  color: #efd2c1;
+  font-family: "Courier New", monospace;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 1px 1px 0 #a88070;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
 .prop.is-flipped img {
   transform: scaleX(-1);
 }

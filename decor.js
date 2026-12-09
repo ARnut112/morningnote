@@ -34,6 +34,32 @@
   const closeBtn = document.querySelector("#dock-close");
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
+  function formatClockTime(date) {
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    return `${hours}:${minutes}`;
+  }
+
+  function updateClockDisplays() {
+    const now = new Date();
+    const time = formatClockTime(now);
+    layer.querySelectorAll(".prop-clock-display").forEach((display) => {
+      display.textContent = time;
+      display.dateTime = now.toISOString();
+      display.setAttribute("aria-label", `เวลาปัจจุบัน ${time}`);
+      const prop = display.closest(".prop");
+      const name = catalog.get(prop.dataset.type).name;
+      prop.setAttribute(
+        "aria-label",
+        `${name} — เวลา ${time} เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
+      );
+    });
+
+    const millisecondsUntilNextMinute =
+      60_000 - (now.getSeconds() * 1_000 + now.getMilliseconds());
+    window.setTimeout(updateClockDisplays, millisecondsUntilNextMinute);
+  }
+
   function requestNoteFromProp(propId) {
     document.dispatchEvent(
       new CustomEvent("morningnote:create-note", { detail: { propId } }),
@@ -126,6 +152,12 @@
     el.style.zIndex = String(p.z);
     el.classList.toggle("is-flipped", p.flip);
     el.classList.toggle("tools-below", p.y < 48);
+    const clockDisplay = el.querySelector(".prop-clock-display");
+    if (clockDisplay) {
+      clockDisplay.style.fontSize = `${24 * p.s}px`;
+      clockDisplay.style.padding = `${4 * p.s}px ${7 * p.s}px`;
+      clockDisplay.style.borderWidth = `${Math.max(1, 2 * p.s)}px`;
+    }
   }
 
   function elementFor(id) {
@@ -179,6 +211,18 @@
       bubble.setAttribute("aria-hidden", "true");
       el.append(img, bubble, tools);
       scheduleCatMood(el, bubble);
+    } else if (def.id === "clock") {
+      const now = new Date();
+      const display = document.createElement("time");
+      display.className = "prop-clock-display";
+      display.dateTime = now.toISOString();
+      display.textContent = formatClockTime(now);
+      display.setAttribute("aria-label", `เวลาปัจจุบัน ${display.textContent}`);
+      el.setAttribute(
+        "aria-label",
+        `${def.name} — เวลา ${display.textContent} เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
+      );
+      el.append(img, display, tools);
     } else {
       el.append(img, tools);
     }
@@ -507,4 +551,5 @@
   renderTabs();
   renderItems();
   renderProps();
+  updateClockDisplays();
 })();
