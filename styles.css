@@ -641,3 +641,47 @@ textarea {
     transition-duration: .01ms !important;
   }
 }
+
+/* Pixel-art sunset office scene supplied for the workspace. */
+.board {
+  background-color: #777f91;
+  background-image: url("./assets/sunset-office.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.window-glow,
+.desk {
+  display: none;
+}
+
+.wall-frame {
+  inset: 25% 0 5%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wall-frame::after {
+  display: none;
+}
+
+.wall-surface {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.wall-caption,
+.wall-help {
+  display: none;
+}
+
+.empty-state {
+  color: rgb(245 245 245 / 78%);
+  text-shadow: 0 1px 4px rgb(27 33 47 / 45%);
+}
