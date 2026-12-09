@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f6f2" />
+    <meta name="description" content="พื้นที่จดโน้ตเล็ก ๆ ที่ขยับ จัดวาง และเก็บไว้ในเบราว์เซอร์ของคุณได้" />
+    <title>Morningnote — กระดานโน้ตของคุณ</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="toolbar">
+      <a class="brand" href="." aria-label="Morningnote หน้าหลัก">
+        <span class="brand-mark" aria-hidden="true">✳</span>
+        <span><strong>Morningnote</strong><small>พื้นที่เล็ก ๆ สำหรับความคิด</small></span>
+      </a>
+      <div class="toolbar-actions">
+        <span class="note-count" id="note-count">0 โน้ต</span>
+      <button class="add-note-button" id="add-note" type="button">
+        <span aria-hidden="true">+</span>
+        เพิ่มโน้ต
+      </button>
+      </div>
+    </header>
+
+    <main>
+      <section
+        class="board"
+        id="board"
+        aria-label="โต๊ะทำงานและผนังกั้น"
+        aria-describedby="board-help">
+        <div class="window-glow" aria-hidden="true"></div>
+        <div class="wall-frame">
+          <div class="wall-surface" id="wall-surface">
+            <div class="wall-caption" aria-hidden="true">
+              <span class="wall-status-light"></span>
+              <span>MY WORKSPACE</span>
+              <span class="wall-caption-divider">/</span>
+              <span class="wall-caption-subtitle">มุมทำงานของฉัน</span>
+            </div>
+            <p class="wall-help" id="board-help">แปะความคิดไว้บนผนัง แล้วลากจัดวางได้ตามใจ</p>
+            <div class="notes" id="notes"></div>
+            <div class="empty-state" id="empty-state" aria-hidden="true">
+              <span class="empty-sparkle">✳</span>
+              <span>ผนังยังว่างอยู่ — เพิ่มโน้ตใบแรกได้เลย</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="desk" aria-hidden="true">
+          <div class="desk-top"></div>
+          <div class="desk-front">
+            <div class="desk-drawer"></div>
+            <div class="drawer-handle"></div>
+          </div>
+          <svg class="desk-plant" viewBox="0 0 100 150">
+            <path d="M50 104C20 82 24 48 45 26c11 26 12 49 5 78M49 105C72 79 70 48 57 20 43 48 42 79 49 105M48 91C23 76 17 58 22 42c17 12 26 26 28 47M52 93c25-16 34-34 30-52-18 12-28 27-32 48" fill="none" stroke="#69836d" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
+            <path d="M35 105h31l-4 34H39z" fill="#b46f50"/>
+            <path d="M33 105h35v8H33z" fill="#c88763"/>
+            <path d="M41 117h20" stroke="#d49b7b" stroke-linecap="round" stroke-width="2"/>
+          </svg>
+          <svg class="desk-keyboard" viewBox="0 0 360 112">
+            <defs>
+              <pattern id="key-grid" width="21" height="19" patternUnits="userSpaceOnUse">
+                <rect x="2" y="2" width="17" height="14" rx="3" fill="#d9d4c9"/>
+                <path d="M5 5h10" stroke="#f8f6f0" stroke-linecap="round" stroke-width="1.5"/>
+              </pattern>
+            </defs>
+            <path d="M16 12h328a12 12 0 0 1 12 12v64a12 12 0 0 1-12 12H16A12 12 0 0 1 4 88V24a12 12 0 0 1 12-12Z" fill="#b9b5aa" stroke="#a29d91" stroke-width="3"/>
+            <path d="M23 20h314v65H23z" fill="url(#key-grid)"/>
+            <rect x="112" y="72" width="136" height="10" rx="4" fill="#d9d4c9"/>
+          </svg>
+          <svg class="desk-mug" viewBox="0 0 94 105">
+            <path d="M66 31h9a13 13 0 0 1 0 26h-9" fill="none" stroke="#a85f48" stroke-width="8"/>
+            <path d="M17 25h53l-5 67H22z" fill="#c67b5e"/>
+            <path d="M21 31h45M27 81h32" stroke="#dc9b7e" stroke-linecap="round" stroke-width="3"/>
+            <path d="M32 17c-5-7 5-9 0-15M49 17c-5-7 5-9 0-15" fill="none" stroke="#a9a69b" stroke-linecap="round" stroke-width="3"/>
+          </svg>
+        </div>
+
+        <div class="trash" id="trash" aria-label="ลากโน้ตมาที่นี่เพื่อลบ">
+          <span aria-hidden="true">♲</span>
+          <span>ถังทิ้งโน้ต</span>
+        </div>
+        <p class="status-message" id="status-message" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+  </body>
+</html>
