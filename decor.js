@@ -5,7 +5,7 @@
   const BASE_SCALE = 0.55;
   const MIN_SCALE = 0.3;
   const MAX_SCALE = 1.6;
-  const EDGE = 4;
+  const MIN_VISIBLE = 24;
   const DRAG_START = 6;
 
   const catalog = new Map(PROP_CATALOG.map((d) => [d.id, d]));
@@ -71,8 +71,10 @@
 
   function clampProp(p) {
     const { w, h } = sizeOf(p);
-    p.x = clamp(p.x, EDGE, Math.max(EDGE, scene.clientWidth - w - EDGE));
-    p.y = clamp(p.y, EDGE, Math.max(EDGE, scene.clientHeight - h - EDGE));
+    const visibleWidth = Math.min(MIN_VISIBLE, Math.max(8, Math.round(w * 0.25)));
+    const visibleHeight = Math.min(MIN_VISIBLE, Math.max(8, Math.round(h * 0.25)));
+    p.x = clamp(p.x, visibleWidth - w, scene.clientWidth - visibleWidth);
+    p.y = clamp(p.y, visibleHeight - h, scene.clientHeight - visibleHeight);
   }
 
   function apply(p, el) {
