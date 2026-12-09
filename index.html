@@ -7,20 +7,25 @@
     <meta name="description" content="พื้นที่จดโน้ตเล็ก ๆ ที่ขยับ จัดวาง และเก็บไว้ในเบราว์เซอร์ของคุณได้" />
     <title>Morningnote — กระดานโน้ตของคุณ</title>
     <link rel="stylesheet" href="styles.css" />
+    <script src="props.js" defer></script>
     <script src="app.js" defer></script>
+    <script src="decor.js" defer></script>
   </head>
   <body>
     <header class="toolbar">
       <a class="brand" href="." aria-label="Morningnote หน้าหลัก">
         <span class="brand-mark" aria-hidden="true">✳</span>
-        <span><strong>Morningnote</strong><small>พื้นที่เล็ก ๆ สำหรับความคิด</small></span>
+        <span><strong>Morningnote</strong><small>วันนี้มีอะไรที่ต้องทำ จดไว้เลย</small></span>
       </a>
       <div class="toolbar-actions">
-        <span class="note-count" id="note-count">0 โน้ต</span>
-      <button class="add-note-button" id="add-note" type="button">
-        <span aria-hidden="true">+</span>
-        เพิ่มโน้ต
-      </button>
+        <button class="decor-button" id="toggle-decor" type="button" aria-expanded="false" aria-controls="prop-dock">
+          <span aria-hidden="true">✦</span>
+          ตกแต่ง
+        </button>
+        <button class="add-note-button" id="add-note" type="button">
+          <span aria-hidden="true">+</span>
+          เพิ่มโน้ต
+        </button>
       </div>
     </header>
 
@@ -31,6 +36,7 @@
         aria-label="โต๊ะทำงานและผนังกั้น"
         aria-describedby="board-help">
         <div class="window-glow" aria-hidden="true"></div>
+        <div class="props" id="props"></div>
         <div class="wall-frame">
           <div class="wall-surface" id="wall-surface">
             <div class="wall-caption" aria-hidden="true">
@@ -86,5 +92,43 @@
         <p class="status-message" id="status-message" role="status" aria-live="polite"></p>
       </section>
     </main>
+
+    <dialog class="note-dialog" id="note-dialog" aria-labelledby="note-dialog-title">
+      <section class="note-editor" id="note-editor">
+        <div class="note-editor-paper">
+          <div class="note-editor-heading">
+            <span class="note-editor-pin" aria-hidden="true"></span>
+            <div>
+              <p class="note-editor-eyebrow">A LITTLE REMINDER</p>
+              <h2 id="note-dialog-title">โน้ตของฉัน</h2>
+            </div>
+            <button class="note-editor-close" id="close-note" type="button" aria-label="บันทึกและปิด">×</button>
+          </div>
+          <label class="note-editor-label" for="note-editor-text">เขียนสิ่งที่อยากจำ</label>
+          <textarea id="note-editor-text" placeholder="เริ่มเขียนความคิดของคุณตรงนี้..." autofocus></textarea>
+          <div class="note-style-picker">
+            <span class="note-style-label">ไอคอนบนผนัง</span>
+            <div class="note-style-options" id="note-style-options" role="group" aria-label="เลือกรูปแบบไอคอน"></div>
+            <button class="random-note-style" id="random-note-style" type="button">สุ่ม</button>
+          </div>
+          <div class="note-editor-actions">
+            <span class="note-save-hint">บันทึกแล้วจะย่อเป็นไอคอนบนผนัง</span>
+            <div>
+              <button class="note-cancel-button" id="cancel-note" type="button">ยกเลิก</button>
+              <button class="note-save-button" id="save-note" type="button">บันทึกโน้ต</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </dialog>
+
+    <section class="dock" id="prop-dock" aria-label="คลังพร็อพตกแต่ง" hidden>
+      <div class="dock-head">
+        <div class="dock-tabs" id="dock-tabs" aria-label="หมวดพร็อพ"></div>
+        <p class="dock-hint">คลิกเพื่อวางในฉาก หรือลากไปวางเองได้ · ลากไปที่ถังเพื่อลบ</p>
+        <button class="dock-close" id="dock-close" type="button" aria-label="ปิดคลังพร็อพ" title="ปิด">×</button>
+      </div>
+      <div class="dock-items" id="dock-items"></div>
+    </section>
   </body>
 </html>
