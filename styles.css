@@ -648,7 +648,7 @@ textarea {
   background-image: url("./assets/sunset-office.png");
   background-position: center;
   background-repeat: no-repeat;
-  background-size: cover;
+  background-size: 100% 100%;
 }
 
 .window-glow,
@@ -684,4 +684,126 @@ textarea {
 .empty-state {
   color: rgb(245 245 245 / 78%);
   text-shadow: 0 1px 4px rgb(27 33 47 / 45%);
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  background: #282d40;
+}
+
+main {
+  height: 100vh;
+  height: 100svh;
+}
+
+.toolbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 20;
+  min-height: 0;
+  padding:
+    calc(16px + env(safe-area-inset-top))
+    calc(22px + env(safe-area-inset-right))
+    16px
+    calc(22px + env(safe-area-inset-left));
+  border: 0;
+  background: transparent;
+}
+
+.toolbar::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 110px;
+  background: linear-gradient(180deg, rgb(25 30 48 / 44%), transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.brand,
+.toolbar-actions {
+  position: relative;
+}
+
+.brand {
+  gap: 10px;
+  color: #fff;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 12%);
+  color: #fff4d9;
+  font-size: 18px;
+  backdrop-filter: blur(8px);
+}
+
+.brand strong {
+  color: #fff;
+  font-size: 14px;
+  text-shadow: 0 1px 5px rgb(20 24 38 / 55%);
+}
+
+.brand small {
+  color: rgb(255 255 255 / 76%);
+  text-shadow: 0 1px 4px rgb(20 24 38 / 60%);
+}
+
+.toolbar-actions {
+  gap: 15px;
+}
+
+.note-count {
+  color: rgb(255 255 255 / 88%);
+  text-shadow: 0 1px 5px rgb(20 24 38 / 60%);
+}
+
+.add-note-button {
+  min-height: 41px;
+  padding: 0 16px;
+  border: 1px solid rgb(255 255 255 / 48%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 11%);
+  box-shadow: 0 3px 14px rgb(20 24 38 / 18%);
+  color: #fff;
+  backdrop-filter: blur(10px);
+}
+
+.add-note-button:hover {
+  background: rgb(255 255 255 / 22%);
+  box-shadow: 0 5px 18px rgb(20 24 38 / 25%);
+}
+
+.add-note-button:focus-visible {
+  outline-color: #fff4d9;
+}
+
+.board {
+  min-height: 100vh;
+  min-height: 100svh;
+  height: 100vh;
+  height: 100svh;
+}
+
+@media (max-width: 700px) {
+  .toolbar {
+    min-height: 0;
+    padding:
+      calc(12px + env(safe-area-inset-top))
+      calc(16px + env(safe-area-inset-right))
+      12px
+      calc(16px + env(safe-area-inset-left));
+  }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .board {
+    background-size: cover;
+  }
 }
