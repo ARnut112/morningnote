@@ -23,7 +23,6 @@ const scene = document.querySelector("#board");
 const notesContainer = document.querySelector("#notes");
 const statusMessage = document.querySelector("#status-message");
 const noteCount = document.querySelector("#note-count");
-const emptyState = document.querySelector("#empty-state");
 const noteDialog = document.querySelector("#note-dialog");
 const noteEditorTitle = document.querySelector("#note-editor-title");
 const noteEditorText = document.querySelector("#note-editor-text");
@@ -146,7 +145,6 @@ function clampNote(note, element) {
 function renderNotes() {
   notesContainer.replaceChildren(...notes.map(createNoteElement));
   if (noteCount) noteCount.textContent = `${notes.length} โน้ต`;
-  emptyState.hidden = notes.length !== 0;
 }
 
 function getNoteTitle(note) {

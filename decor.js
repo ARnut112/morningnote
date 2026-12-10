@@ -10,6 +10,7 @@
   const CAT_MOOD_MAX_INTERVAL = 35_000;
   const CAT_MOOD_MIN_DURATION = 3_000;
   const CAT_MOOD_MAX_DURATION = 5_000;
+  const CAT_REMINDER_DURATION = 60_000;
   const NOTE_PROP_IDS = new Set(["sticky-yellow", "paper-note", "sticky-smile", "sticky-heart"]);
   const CAT_MOODS = [
     { text: "เมี๊ยว~~", isHeart: false },
@@ -66,20 +67,76 @@
     );
   }
 
-  function scheduleCatMood(el, bubble) {
+  function getCatReminderMessage(now) {
+    const time = formatClockTime(now);
+    if (time === "11:30") return "ใกล้ได้พักแล้วสู้ๆ น้าา";
+    if (time === "12:00") return "เที่ยงแล้ว พักงานแล้วไปกินข้าวนะ";
+    if (time === "17:00") return "ตอนนี้เจ้าของเว็ปกำลังเลิกงานแล้ว 5555+";
+    if (now.getMinutes() === 0) return `${time} แล้ว อย่าลืมพักสายตานะ`;
+    return null;
+  }
+
+  function scheduleCatMood(el, bubble, speechState) {
     window.setTimeout(() => {
       if (!el.isConnected) return;
+
+      if (Date.now() <= speechState.reminderUntil) {
+        scheduleCatMood(el, bubble, speechState);
+        return;
+      }
 
       const mood = CAT_MOODS[randomInt(0, CAT_MOODS.length - 1)];
       bubble.textContent = mood.text;
       bubble.classList.toggle("is-heart", mood.isHeart);
       bubble.classList.add("is-visible");
-      scheduleCatMood(el, bubble);
+      scheduleCatMood(el, bubble, speechState);
 
       window.setTimeout(() => {
-        bubble.classList.remove("is-visible");
+        if (Date.now() >= speechState.reminderUntil) {
+          bubble.classList.remove("is-visible");
+        }
       }, randomInt(CAT_MOOD_MIN_DURATION, CAT_MOOD_MAX_DURATION));
     }, randomInt(CAT_MOOD_MIN_INTERVAL, CAT_MOOD_MAX_INTERVAL));
+  }
+
+  function scheduleCatReminders(el, bubble, speechState) {
+    function checkReminder() {
+      if (!el.isConnected) return;
+
+      const now = new Date();
+      const message = getCatReminderMessage(now);
+      const reminderKey = [
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        formatClockTime(now),
+      ].join("-");
+
+      if (message && speechState.lastReminderKey !== reminderKey) {
+        speechState.lastReminderKey = reminderKey;
+        speechState.reminderUntil = Date.now() + CAT_REMINDER_DURATION;
+        bubble.textContent = message;
+        bubble.classList.remove("is-heart");
+        bubble.classList.add("is-visible");
+
+        window.setTimeout(() => {
+          if (el.isConnected && speechState.lastReminderKey === reminderKey) {
+            bubble.classList.remove("is-visible");
+          }
+        }, CAT_REMINDER_DURATION);
+      }
+
+      const nextHour = new Date(now);
+      nextHour.setHours(now.getHours() + 1, 0, 0, 0);
+      const nextBreak = new Date(now);
+      nextBreak.setHours(11, 30, 0, 0);
+      if (nextBreak <= now) nextBreak.setDate(nextBreak.getDate() + 1);
+      const nextReminderAt = Math.min(nextHour.getTime(), nextBreak.getTime());
+
+      window.setTimeout(checkReminder, Math.max(1, nextReminderAt - now.getTime()));
+    }
+
+    window.setTimeout(checkReminder, 0);
   }
 
   let props = load();
@@ -210,7 +267,9 @@
       bubble.className = "prop-meow-bubble";
       bubble.setAttribute("aria-hidden", "true");
       el.append(img, bubble, tools);
-      scheduleCatMood(el, bubble);
+      const speechState = { reminderUntil: 0, lastReminderKey: "" };
+      scheduleCatReminders(el, bubble, speechState);
+      scheduleCatMood(el, bubble, speechState);
     } else if (def.id === "clock") {
       const now = new Date();
       const display = document.createElement("time");
