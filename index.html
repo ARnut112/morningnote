@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#34384e" />
     <meta name="description" content="พื้นที่จดโน้ตเล็ก ๆ ที่ขยับ จัดวาง และเก็บไว้ในเบราว์เซอร์ของคุณได้" />
     <title>Morningnote — โน๊ตน่าร๊ากกก</title>
-    <link rel="stylesheet" href="styles.css?v=20" />
+    <link rel="stylesheet" href="styles.css?v=21" />
     <script src="props.js" defer></script>
-    <script src="app.js?v=2" defer></script>
+    <script src="app.js?v=3" defer></script>
     <script src="decor.js?v=3" defer></script>
   </head>
   <body>
@@ -25,6 +25,8 @@
         id="board"
         aria-label="โต๊ะทำงานและผนังกั้น"
         aria-describedby="board-help">
+        <div class="scene-backdrop" aria-hidden="true"></div>
+        <div class="scene-art" aria-hidden="true"></div>
         <div class="window-glow" aria-hidden="true"></div>
         <div class="props" id="props"></div>
         <button
@@ -47,6 +49,10 @@
             </div>
             <p class="wall-help" id="board-help">แปะความคิดไว้บนผนัง แล้วลากจัดวางได้ตามใจ</p>
             <div class="notes" id="notes"></div>
+            <div class="empty-state" id="empty-state" aria-hidden="true" hidden>
+              <span class="empty-sparkle" aria-hidden="true">✳</span>
+              <span>แตะปุ่ม + เพื่อเลือกพร็อพ แล้วเริ่มจัดโต๊ะทำงาน</span>
+            </div>
           </div>
         </div>
 

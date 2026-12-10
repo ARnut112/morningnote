@@ -619,6 +619,46 @@ textarea {
   display: none;
 }
 
+.scene-backdrop,
+.scene-art {
+  display: none;
+}
+
+.empty-state {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 0;
+  padding: 8px 11px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(40 45 64 / 35%);
+  box-shadow: 2px 2px 0 rgb(28 34 52 / 45%);
+  color: rgb(245 245 245 / 84%);
+  font-family: "Prompt", sans-serif;
+  font-size: 12px;
+  text-align: center;
+  text-shadow: 0 1px 4px rgb(27 33 47 / 60%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.empty-state[hidden] {
+  display: none;
+}
+
+.empty-sparkle {
+  flex: 0 0 auto;
+  color: #e1d29f;
+  font-size: 18px;
+}
+
 body {
   min-height: 100vh;
   min-height: 100svh;
@@ -1683,13 +1723,55 @@ body.note-bubbles-visible .note-title-bubble,
   display: none;
 }
 
-@media (max-width: 700px) and (orientation: landscape) {
+@media (orientation: landscape) and (max-height: 500px) {
+  .board {
+    background-image: none;
+  }
+
+  .scene-backdrop,
+  .scene-art {
+    position: absolute;
+    inset: 0;
+    display: block;
+    background-image: url("./assets/sunset-office-nearest-4x.png");
+    background-repeat: no-repeat;
+    background-position: center;
+    pointer-events: none;
+  }
+
+  .scene-backdrop {
+    z-index: 0;
+    inset: -12px;
+    background-size: cover;
+    filter: blur(10px) brightness(.62);
+    transform: scale(1.04);
+  }
+
+  .scene-art {
+    z-index: 0;
+    background-size: auto 100%;
+  }
+
   .toolbar {
     padding:
       calc(8px + env(safe-area-inset-top))
       calc(12px + env(safe-area-inset-right))
       8px
       calc(12px + env(safe-area-inset-left));
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+
+  .brand small {
+    display: none;
   }
 
   .prop-add-button {

@@ -21,8 +21,10 @@ const NOTE_HEIGHT = Math.max(...NOTE_STYLES.map((style) => getNoteDimensions(sty
 const board = document.querySelector("#wall-surface");
 const scene = document.querySelector("#board");
 const notesContainer = document.querySelector("#notes");
+const propsLayer = document.querySelector("#props");
 const statusMessage = document.querySelector("#status-message");
 const noteCount = document.querySelector("#note-count");
+const emptyState = document.querySelector("#empty-state");
 const noteDialog = document.querySelector("#note-dialog");
 const noteEditorTitle = document.querySelector("#note-editor-title");
 const noteEditorText = document.querySelector("#note-editor-text");
@@ -38,6 +40,12 @@ let activeNoteId = null;
 let isCreatingNote = false;
 let draftStyleId = null;
 let editorReturnFocus = null;
+
+function updateEmptyState() {
+  emptyState.hidden = notes.length > 0 || propsLayer.childElementCount > 0;
+}
+
+new MutationObserver(updateEmptyState).observe(propsLayer, { childList: true });
 
 function getDefaultStyleId(id) {
   let hash = 0;
@@ -145,6 +153,7 @@ function clampNote(note, element) {
 function renderNotes() {
   notesContainer.replaceChildren(...notes.map(createNoteElement));
   if (noteCount) noteCount.textContent = `${notes.length} โน้ต`;
+  updateEmptyState();
 }
 
 function getNoteTitle(note) {
