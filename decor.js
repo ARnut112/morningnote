@@ -26,6 +26,75 @@
   const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
   const catalog = new Map(PROP_CATALOG.map((d) => [d.id, d]));
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const frameCache = new Map();
+  const animState = new WeakMap();
+
+  function framesFor(def) {
+    if (!frameCache.has(def.id)) {
+      const count = Math.max(...def.anim.steps.map(([frame]) => frame)) + 1;
+      frameCache.set(
+        def.id,
+        Array.from({ length: count }, (_, index) => {
+          const image = new Image();
+          image.src = `${PROP_ASSET_PATH}/${def.id}-f${index}.png`;
+          return image;
+        }),
+      );
+    }
+
+    return frameCache.get(def.id);
+  }
+
+  function startAnimation(image, def) {
+    image.dataset.anim = def.id;
+    if (reduceMotion.matches) {
+      animState.set(image, { step: -1, next: Infinity });
+      return;
+    }
+
+    const frames = framesFor(def);
+    const step = randomInt(0, def.anim.steps.length - 1);
+    const [frame, hold] = def.anim.steps[step];
+    image.src = frames[frame].src;
+    animState.set(image, { step, next: performance.now() + hold });
+  }
+
+  window.setInterval(() => {
+    if (document.hidden) return;
+
+    const now = performance.now();
+    layer.querySelectorAll("img[data-anim]").forEach((image) => {
+      const state = animState.get(image);
+      const def = catalog.get(image.dataset.anim);
+      if (!state || !def?.anim) return;
+
+      if (reduceMotion.matches) {
+        if (state.step >= 0) {
+          state.step = -1;
+          image.src = `${PROP_ASSET_PATH}/${def.id}.png`;
+          state.next = Infinity;
+        }
+        return;
+      }
+
+      if (state.step < 0) {
+        state.step = 0;
+        const [frame, hold] = def.anim.steps[0];
+        image.src = framesFor(def)[frame].src;
+        state.next = now + hold;
+        return;
+      }
+
+      if (now < state.next) return;
+
+      state.step = (state.step + 1) % def.anim.steps.length;
+      const [frame, hold] = def.anim.steps[state.step];
+      image.src = framesFor(def)[frame].src;
+      state.next = now + hold;
+    });
+  }, 40);
+
   const scene = document.querySelector("#board");
   const layer = document.querySelector("#props");
   const toggle = document.querySelector("#toggle-decor");
@@ -244,6 +313,7 @@
     img.src = `${PROP_ASSET_PATH}/${def.id}.png`;
     img.alt = "";
     img.draggable = false;
+    if (def.anim) startAnimation(img, def);
 
     const tools = document.createElement("div");
     tools.className = "prop-tools";
