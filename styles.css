@@ -610,7 +610,7 @@ textarea {
   background-image: url("./assets/sunset-office-nearest-4x.png");
   background-position: center;
   background-repeat: no-repeat;
-  background-size: 100% 100%;
+  background-size: cover;
 }
 
 .window-glow,
@@ -619,7 +619,7 @@ textarea {
 }
 
 .wall-frame {
-  inset: 25% 0 5%;
+  inset: 25% 0 20%;
   z-index: 2;
   padding: 0;
   border: 0;
@@ -762,16 +762,6 @@ main {
       calc(16px + env(safe-area-inset-right))
       12px
       calc(16px + env(safe-area-inset-left));
-  }
-}
-
-@media (max-width: 700px) and (orientation: portrait) {
-  .board {
-    background-size: cover;
-  }
-
-  .wall-frame {
-    inset: 25% 0 5%;
   }
 }
 
@@ -1716,5 +1706,136 @@ body.note-bubbles-visible .note-title-bubble,
 @media (prefers-reduced-motion: reduce) {
   .note-editor-paper {
     animation: none;
+  }
+}
+
+.orientation-prompt {
+  display: none;
+}
+
+@media (max-width: 700px) and (orientation: landscape) {
+  .toolbar {
+    padding:
+      calc(8px + env(safe-area-inset-top))
+      calc(12px + env(safe-area-inset-right))
+      8px
+      calc(12px + env(safe-area-inset-left));
+  }
+
+  .prop-add-button {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: calc(12px + env(safe-area-inset-left));
+  }
+
+  .dock {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    max-height: calc(100svh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  .dock-head {
+    gap: 7px;
+    margin-bottom: 6px;
+  }
+
+  .dock-item {
+    height: 74px;
+  }
+
+  .dock-item img {
+    max-height: 42px;
+  }
+
+  body.dock-open .status-message {
+    bottom: calc(160px + env(safe-area-inset-bottom));
+  }
+
+  body.dock-open .prop-add-button {
+    bottom: calc(160px + env(safe-area-inset-bottom));
+  }
+
+  .note-dialog {
+    max-height: calc(100svh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  .note-editor-paper {
+    min-height: 0;
+    max-height: calc(100svh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 14px 20px;
+  }
+
+  .note-editor-heading {
+    margin-bottom: 10px;
+  }
+
+  #note-editor-title {
+    min-height: 36px;
+    margin: 5px 0 10px;
+  }
+
+  #note-editor-text {
+    min-height: 72px;
+  }
+
+  .note-style-picker {
+    margin-top: 10px;
+  }
+
+  .note-editor-actions {
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .orientation-prompt {
+    position: fixed;
+    z-index: 100;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding:
+      calc(24px + env(safe-area-inset-top))
+      calc(28px + env(safe-area-inset-right))
+      calc(24px + env(safe-area-inset-bottom))
+      calc(28px + env(safe-area-inset-left));
+    background:
+      radial-gradient(ellipse at 50% 42%, rgb(85 98 133 / 65%), transparent 58%),
+      #282d40;
+    color: #fff4d9;
+    text-align: center;
+  }
+
+  .orientation-prompt-icon {
+    display: grid;
+    width: 64px;
+    height: 64px;
+    place-items: center;
+    border: 1px solid rgb(255 244 217 / 55%);
+    border-radius: 18px;
+    background: rgb(255 255 255 / 8%);
+    font-size: 36px;
+    line-height: 1;
+  }
+
+  .orientation-prompt p {
+    display: grid;
+    gap: 8px;
+    max-width: 300px;
+    margin: 0;
+    font-family: "Prompt", sans-serif;
+  }
+
+  .orientation-prompt strong {
+    font-size: 18px;
+    font-weight: 500;
+  }
+
+  .orientation-prompt p span {
+    color: rgb(255 244 217 / 76%);
+    font-size: 13px;
+    line-height: 1.7;
   }
 }

@@ -401,4 +401,5 @@ function cycleNoteTitleBubbles() {
 }
 
 renderNotes();
+if (notes.length > 0) normalizeNotePositions();
 cycleNoteTitleBubbles();
