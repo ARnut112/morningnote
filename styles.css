@@ -582,10 +582,30 @@ textarea {
 /* Pixel-art sunset office scene supplied for the workspace. */
 .board {
   background-color: #343a50;
-  background-image: url("./assets/sunset-office-nearest-4x.png");
+  background-image: url("./assets/office-background-frame-1.png");
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
+  animation: office-background-frames 2.4s steps(1, end) infinite;
+}
+
+@keyframes office-background-frames {
+  0%,
+  100% {
+    background-image: url("./assets/office-background-frame-1.png");
+  }
+
+  25% {
+    background-image: url("./assets/office-background-frame-2.png");
+  }
+
+  50% {
+    background-image: url("./assets/office-background-frame-3.png");
+  }
+
+  75% {
+    background-image: url("./assets/office-background-frame-4.png");
+  }
 }
 
 .window-glow,
@@ -1726,6 +1746,7 @@ body.note-bubbles-visible .note-title-bubble,
 @media (orientation: landscape) and (max-height: 500px) {
   .board {
     background-image: none;
+    animation: none;
   }
 
   .scene-backdrop,
@@ -1750,6 +1771,7 @@ body.note-bubbles-visible .note-title-bubble,
   .scene-art {
     z-index: 0;
     background-size: auto 100%;
+    animation: office-background-frames 2.4s steps(1, end) infinite;
   }
 
   .toolbar {
@@ -1889,5 +1911,13 @@ body.note-bubbles-visible .note-title-bubble,
     color: rgb(255 244 217 / 76%);
     font-size: 13px;
     line-height: 1.7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board,
+  .scene-art {
+    animation: none;
+    background-image: url("./assets/office-background-frame-1.png");
   }
 }
