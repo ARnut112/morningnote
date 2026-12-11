@@ -1,6 +1,7 @@
 const STORAGE_KEY = "morningnote.notes.v1";
 const PROPS_STORAGE_KEY = "morningnote.props.v1";
 const BRAND_COPY_HIDDEN_KEY = "morningnote.brand-copy-hidden.v1";
+const SCENE_MODE_STORAGE_KEY = "morningnote.scene-mode.v1";
 const WORKSPACE_BACKUP_FORMAT = "morningnote-workspace";
 const WORKSPACE_BACKUP_VERSION = 1;
 const MAX_WORKSPACE_BACKUP_BYTES = 10 * 1024 * 1024;
@@ -256,6 +257,42 @@ function initializeBrandCopyVisibility() {
   } catch (error) {
     console.error("Could not load brand display preference.", error);
     applyBrandCopyVisibility(true);
+  }
+}
+
+function applySceneMode(mode) {
+  document.body.dataset.scene = mode;
+  document.querySelectorAll("[data-scene-option]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.sceneOption === mode));
+  });
+}
+
+function initializeSceneMode() {
+  try {
+    const savedMode = localStorage.getItem(SCENE_MODE_STORAGE_KEY);
+    applySceneMode(["sunset", "night", "rainy"].includes(savedMode) ? savedMode : "sunset");
+  } catch (error) {
+    console.error("Could not load scene mode preference.", error);
+    applySceneMode("sunset");
+  }
+}
+
+function setSceneMode(mode) {
+  if (mode !== "sunset" && mode !== "night" && mode !== "rainy") return;
+  applySceneMode(mode);
+
+  try {
+    localStorage.setItem(SCENE_MODE_STORAGE_KEY, mode);
+    setWorkspaceMenuStatus(
+      mode === "night"
+        ? "เปลี่ยนเป็นบรรยากาศกลางคืนแล้ว"
+        : mode === "rainy"
+          ? "เปลี่ยนเป็นบรรยากาศฝนตกแล้ว"
+          : "เปลี่ยนเป็นบรรยากาศช่วงเย็นแล้ว",
+    );
+  } catch (error) {
+    console.error("Could not save scene mode preference.", error);
+    setWorkspaceMenuStatus("เปลี่ยนบรรยากาศแล้ว แต่บันทึกการตั้งค่าไม่สำเร็จ");
   }
 }
 
@@ -985,8 +1022,12 @@ function createNote(event) {
 }
 
 initializeBrandCopyVisibility();
+initializeSceneMode();
 openWorkspaceMenuButton.addEventListener("click", openWorkspaceMenu);
 document.querySelector("#close-workspace-menu").addEventListener("click", closeWorkspaceMenu);
+document.querySelectorAll("[data-scene-option]").forEach((button) => {
+  button.addEventListener("click", () => setSceneMode(button.dataset.sceneOption));
+});
 workspaceMenuDialog.addEventListener("close", () => {
   openWorkspaceMenuButton.setAttribute("aria-expanded", "false");
   resetWorkspaceMenuConfirmations();

@@ -6,12 +6,12 @@
     <meta name="theme-color" content="#34384e" />
     <meta name="description" content="พื้นที่จดโน้ตเล็ก ๆ ที่ขยับ จัดวาง และเก็บไว้ในเบราว์เซอร์ของคุณได้" />
     <title>Morningnote — โน๊ตน่าร๊ากกก</title>
-    <link rel="stylesheet" href="styles.css?v=41" />
+    <link rel="stylesheet" href="styles.css?v=48" />
     <script src="props.js?v=2" defer></script>
-    <script src="app.js?v=19" defer></script>
-    <script src="decor.js?v=24" defer></script>
+    <script src="app.js?v=22" defer></script>
+    <script src="decor.js?v=25" defer></script>
   </head>
-  <body>
+  <body data-scene="sunset">
     <header class="toolbar">
       <button
         class="brand"
@@ -143,6 +143,42 @@
               <span class="workspace-switch-track" aria-hidden="true"></span>
             </span>
           </label>
+
+          <section class="workspace-menu-section" aria-label="เลือกบรรยากาศ">
+            <h3>บรรยากาศ</h3>
+            <div class="workspace-menu-grid">
+              <button
+                class="workspace-menu-action workspace-scene-option"
+                id="set-scene-sunset"
+                type="button"
+                data-scene-option="sunset"
+                aria-pressed="true"
+              >
+                <span class="workspace-scene-icon" aria-hidden="true">☀</span>
+                <span>ช่วงเย็น</span>
+              </button>
+              <button
+                class="workspace-menu-action workspace-scene-option"
+                id="set-scene-night"
+                type="button"
+                data-scene-option="night"
+                aria-pressed="false"
+              >
+                <span class="workspace-scene-icon" aria-hidden="true">☾</span>
+                <span>กลางคืน</span>
+              </button>
+              <button
+                class="workspace-menu-action workspace-scene-option"
+                id="set-scene-rainy"
+                type="button"
+                data-scene-option="rainy"
+                aria-pressed="false"
+              >
+                <span class="workspace-scene-icon" aria-hidden="true">☔</span>
+                <span>ฝนตก</span>
+              </button>
+            </div>
+          </section>
 
           <section class="workspace-menu-section" aria-label="ทางลัด">
             <h3>ทางลัด</h3>

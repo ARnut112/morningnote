@@ -39,6 +39,12 @@
   const compactLandscape = window.matchMedia(
     "(orientation: landscape) and (max-width: 950px) and (max-height: 600px)",
   );
+  const compactWorkspace = window.matchMedia(
+    "(max-width: 950px) and (orientation: portrait), (orientation: landscape) and (max-width: 950px) and (max-height: 600px)",
+  );
+  const compactPortrait = window.matchMedia(
+    "(max-width: 950px) and (orientation: portrait)",
+  );
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const frameCache = new Map();
   const animState = new WeakMap();
@@ -119,7 +125,7 @@
   const captureButton = document.querySelector("#capture-workspace");
   const closeBtn = document.querySelector("#dock-close");
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
-  const minScale = () => compactLandscape.matches ? MOBILE_MIN_SCALE : MIN_SCALE;
+  const minScale = () => compactWorkspace.matches ? MOBILE_MIN_SCALE : MIN_SCALE;
   let focusTimerDisplay = null;
   let clockDisplayTimeout = 0;
 
@@ -314,8 +320,16 @@
   }
 
   function propBounds() {
-    if (!compactLandscape.matches) {
+    if (!compactWorkspace.matches) {
       return { left: 0, right: scene.clientWidth };
+    }
+
+    if (compactPortrait.matches) {
+      const sideRailSpace = scene.clientWidth <= 700 ? 56 : 78;
+      return {
+        left: sideRailSpace,
+        right: Math.max(sideRailSpace, scene.clientWidth - sideRailSpace),
+      };
     }
 
     const artworkWidth = Math.min(scene.clientWidth, scene.clientHeight * (16 / 9));
@@ -325,7 +339,7 @@
 
   function clampProp(p) {
     const { w, h } = sizeOf(p);
-    if (!compactLandscape.matches) {
+    if (!compactWorkspace.matches) {
       const visibleWidth = Math.min(MIN_VISIBLE, Math.max(8, Math.round(w * 0.25)));
       const visibleHeight = Math.min(MIN_VISIBLE, Math.max(8, Math.round(h * 0.25)));
       p.x = clamp(p.x, visibleWidth - w, scene.clientWidth - visibleWidth);
