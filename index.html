@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#34384e" />
     <meta name="description" content="พื้นที่จดโน้ตเล็ก ๆ ที่ขยับ จัดวาง และเก็บไว้ในเบราว์เซอร์ของคุณได้" />
     <title>Morningnote — โน๊ตน่าร๊ากกก</title>
-    <link rel="stylesheet" href="styles.css?v=31" />
+    <link rel="stylesheet" href="styles.css?v=37" />
     <script src="props.js?v=2" defer></script>
-    <script src="app.js?v=6" defer></script>
-    <script src="decor.js?v=13" defer></script>
+    <script src="app.js?v=12" defer></script>
+    <script src="decor.js?v=19" defer></script>
   </head>
   <body>
     <header class="toolbar">
@@ -140,6 +140,38 @@
               <button class="note-save-button" id="save-note" type="button">บันทึกโน้ต</button>
             </div>
           </div>
+        </div>
+      </section>
+    </dialog>
+
+    <dialog class="note-dialog video-dialog" id="video-dialog" aria-labelledby="video-dialog-title">
+      <section class="note-editor">
+        <div class="note-editor-paper video-player-paper">
+          <div class="note-editor-heading">
+            <span class="note-editor-pin" aria-hidden="true"></span>
+            <div>
+              <p class="note-editor-eyebrow">A LITTLE VIDEO BREAK</p>
+              <h2 id="video-dialog-title">ตั้งค่าคลิปบนจอคอม</h2>
+            </div>
+            <button class="note-editor-close" id="close-video" type="button" aria-label="ปิดหน้าคลิป">×</button>
+          </div>
+          <form id="video-form" novalidate>
+            <label class="note-editor-label" for="video-url">ลิงก์ YouTube</label>
+            <input
+              class="video-url-input"
+              id="video-url"
+              type="url"
+              autocomplete="url"
+              placeholder="วางลิงก์ YouTube ที่นี่..."
+            />
+            <p class="video-player-hint" id="video-player-hint" aria-live="polite">
+              รองรับลิงก์ YouTube, youtu.be และ Shorts
+            </p>
+            <div class="note-editor-actions">
+              <span class="note-save-hint">คลิปจะแสดงบนจอคอมที่เลือก</span>
+              <button class="note-save-button" type="submit">เล่นบนจอ</button>
+            </div>
+          </form>
         </div>
       </section>
     </dialog>

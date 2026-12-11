@@ -26,6 +26,14 @@
     (name) => `ว้าว มี ${name} เพิ่มแล้ว มุมนี้ครบเครื่องเลย!`,
   ];
   const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+  const isYouTubeVideoId = (value) => typeof value === "string" && /^[\w-]{11}$/.test(value);
+  const propImageSource = (id) =>
+    `${PROP_ASSET_PATH}/${id}.png${id === "monitor" ? "?v=2" : ""}`;
+
+  function getSavedVideoId(videoUrl) {
+    if (typeof videoUrl !== "string") return "";
+    return videoUrl.match(/^https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})$/)?.[1] ?? "";
+  }
 
   const catalog = new Map(PROP_CATALOG.map((d) => [d.id, d]));
   const compactLandscape = window.matchMedia(
@@ -77,7 +85,7 @@
       if (reduceMotion.matches) {
         if (state.step >= 0) {
           state.step = -1;
-          image.src = `${PROP_ASSET_PATH}/${def.id}.png`;
+          image.src = propImageSource(def.id);
           state.next = Infinity;
         }
         return;
@@ -142,6 +150,14 @@
   function requestNoteFromProp(propId) {
     document.dispatchEvent(
       new CustomEvent("morningnote:create-note", { detail: { propId } }),
+    );
+  }
+
+  function requestPlayerFromProp(prop) {
+    document.dispatchEvent(
+      new CustomEvent("morningnote:open-player", {
+        detail: { propId: prop.id, videoUrl: prop.videoUrl },
+      }),
     );
   }
 
@@ -239,15 +255,21 @@
       if (raw === null) return [];
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter(isValid).map((p) => ({
-        id: p.id,
-        type: p.type,
-        x: p.x,
-        y: p.y,
-        s: clamp(p.s, minScale(), MAX_SCALE),
-        z: Math.max(1, Math.floor(p.z)),
-        flip: p.flip === true,
-      }));
+      return parsed.filter(isValid).map((p) => {
+        const videoUrl = typeof p.videoUrl === "string" ? p.videoUrl : "";
+        const videoId = isYouTubeVideoId(p.videoId) ? p.videoId : getSavedVideoId(videoUrl);
+        return {
+          id: p.id,
+          type: p.type,
+          x: p.x,
+          y: p.y,
+          s: clamp(p.s, minScale(), MAX_SCALE),
+          z: Math.max(1, Math.floor(p.z)),
+          flip: p.flip === true,
+          videoUrl,
+          videoId,
+        };
+      });
     } catch (error) {
       console.error("Could not load props.", error);
       return [];
@@ -316,6 +338,33 @@
     return layer.querySelector(`[data-prop-id="${CSS.escape(id)}"]`);
   }
 
+  function renderMonitorPlayer(prop, el, autoplay = false) {
+    if (prop.type !== "monitor") return;
+    const videoId = isYouTubeVideoId(prop.videoId) ? prop.videoId : "";
+    let screen = el.querySelector(".prop-monitor-screen");
+    if (!videoId) {
+      screen?.remove();
+      return;
+    }
+
+    if (!screen) {
+      screen = document.createElement("div");
+      screen.className = "prop-monitor-screen";
+      screen.setAttribute("role", "group");
+      screen.setAttribute("aria-label", "วิดีโอบนจอคอมพิวเตอร์");
+      el.insertBefore(screen, el.querySelector(".prop-tools"));
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplay ? "1" : "0"}&rel=0`;
+    iframe.title = "วิดีโอบนจอคอมพิวเตอร์";
+    iframe.allow =
+      "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    iframe.allowFullscreen = true;
+    screen.replaceChildren(iframe);
+  }
+
   function createElement(p) {
     const def = catalog.get(p.type);
     const el = document.createElement("div");
@@ -330,13 +379,15 @@
         ? `${def.name} — คลิกเพื่อเขียนโน้ตใหม่ หรือลากเพื่อย้าย`
         : def.id === "sleeping-cat"
           ? `${def.name} — แสดงข้อความเมี๊ยว กำลังใจ หรือหัวใจเป็นระยะ เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`
+          : def.id === "monitor"
+            ? `${def.name} — คลิกหรือกด Enter เพื่อเปิดคลิป ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`
           : def.id === "lucky-cat"
             ? `${def.name} — แสดงข้อความแจ้งเตือน เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`
           : `${def.name} — เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
     );
 
     const img = new Image();
-    img.src = `${PROP_ASSET_PATH}/${def.id}.png`;
+    img.src = propImageSource(def.id);
     img.alt = "";
     img.draggable = false;
     if (def.anim) startAnimation(img, def);
@@ -346,6 +397,9 @@
     tools.setAttribute("role", "toolbar");
     tools.setAttribute("aria-label", `จัดการ${def.name}`);
     tools.innerHTML =
+      (def.id === "monitor"
+        ? '<button type="button" data-action="video" title="ตั้งค่าลิงก์คลิป" aria-label="ตั้งค่าลิงก์คลิป">▶</button>'
+        : "") +
       '<button type="button" data-action="flip" title="พลิกซ้าย-ขวา" aria-label="พลิกซ้าย-ขวา">⇋</button>' +
       '<button type="button" data-action="smaller" title="ย่อ" aria-label="ย่อ">−</button>' +
       '<button type="button" data-action="larger" title="ขยาย" aria-label="ขยาย">+</button>' +
@@ -382,6 +436,7 @@
       el.append(img, tools);
     }
 
+    renderMonitorPlayer(p, el);
     apply(p, el);
     return el;
   }
@@ -403,7 +458,16 @@
 
   function addProp(type, at) {
     const def = catalog.get(type);
-    const p = { id: crypto.randomUUID(), type, x: 0, y: 0, s: def.scale ?? PROP_BASE_SCALE, flip: false, z: ++topZ };
+    const p = {
+      id: crypto.randomUUID(),
+      type,
+      x: 0,
+      y: 0,
+      s: def.scale ?? PROP_BASE_SCALE,
+      flip: false,
+      videoUrl: "",
+      z: ++topZ,
+    };
     const { w, h } = sizeOf(p);
     if (at) {
       p.x = at.x - w / 2;
@@ -495,7 +559,7 @@
       scene.classList.remove("is-delete-target");
       if (justDragged) window.setTimeout(() => (justDragged = false), 0);
 
-      if (e.type !== "pointercancel" && isUnderDesk(e.clientX, e.clientY)) {
+      if (justDragged && e.type !== "pointercancel" && isUnderDesk(e.clientX, e.clientY)) {
         removeProp(p.id);
         onFinish?.();
         return;
@@ -530,18 +594,19 @@
       justDragged = false;
       return;
     }
-    if (!button && NOTE_PROP_IDS.has(el.dataset.type)) {
-      requestNoteFromProp(el.dataset.type);
-      return;
-    }
-    if (!button) return;
     const p = find(el.dataset.propId);
     if (!p) return;
+    if (!button) {
+      if (NOTE_PROP_IDS.has(p.type)) requestNoteFromProp(p.type);
+      else if (p.type === "monitor") requestPlayerFromProp(p);
+      return;
+    }
 
     switch (button.dataset.action) {
       case "flip": flip(p); break;
       case "smaller": rescale(p, 0.8); break;
       case "larger": rescale(p, 1.25); break;
+      case "video": requestPlayerFromProp(p); break;
       case "delete":
         removeProp(p.id);
         break;
@@ -574,10 +639,28 @@
     } else if (event.key === "Enter" || event.key === " ") {
       select(p.id);
       if (NOTE_PROP_IDS.has(p.type)) requestNoteFromProp(p.type);
+      else if (p.type === "monitor") requestPlayerFromProp(p);
     } else {
       return;
     }
     event.preventDefault();
+  });
+
+  document.addEventListener("morningnote:update-prop-video", (event) => {
+    const { propId, videoUrl, videoId } = event.detail ?? {};
+    const prop = typeof propId === "string" ? find(propId) : null;
+    if (
+      !prop ||
+      prop.type !== "monitor" ||
+      typeof videoUrl !== "string" ||
+      !isYouTubeVideoId(videoId) ||
+      videoUrl !== `https://www.youtube.com/watch?v=${videoId}`
+    ) return;
+    prop.videoUrl = videoUrl;
+    prop.videoId = videoId;
+    const element = elementFor(prop.id);
+    if (element) renderMonitorPlayer(prop, element, true);
+    save();
   });
 
   scene.addEventListener("pointerdown", (event) => {
@@ -615,7 +698,7 @@
     button.title = group === "writing" ? `วาง${def.name} — คลิกเพื่อเขียนโน้ต` : `วาง${def.name}`;
 
     const img = new Image();
-    img.src = `${PROP_ASSET_PATH}/${def.id}.png`;
+    img.src = propImageSource(def.id);
     img.alt = "";
     img.draggable = false;
     img.loading = "lazy";

@@ -26,6 +26,10 @@ const statusMessage = document.querySelector("#status-message");
 const noteCount = document.querySelector("#note-count");
 const emptyState = document.querySelector("#empty-state");
 const noteDialog = document.querySelector("#note-dialog");
+const videoDialog = document.querySelector("#video-dialog");
+const videoForm = document.querySelector("#video-form");
+const videoUrlInput = document.querySelector("#video-url");
+const videoPlayerHint = document.querySelector("#video-player-hint");
 const noteSearchButton = document.querySelector("#search-notes");
 const noteSearchDialog = document.querySelector("#note-search-dialog");
 const noteSearchInput = document.querySelector("#note-search-input");
@@ -42,9 +46,66 @@ let topZIndex = notes.reduce((highest, note) => Math.max(highest, note.zIndex), 
 let statusTimer;
 let statusTarget = null;
 let activeNoteId = null;
+let activeVideoPropId = null;
 let isCreatingNote = false;
 let draftStyleId = null;
 let editorReturnFocus = null;
+let videoReturnFocus = null;
+
+function getYouTubeVideoId(value) {
+  let url;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+
+  const host = url.hostname.toLowerCase();
+  const youtubeHosts = new Set([
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "youtube-nocookie.com",
+    "www.youtube-nocookie.com",
+  ]);
+  let videoId = null;
+
+  if (host === "youtu.be" || host === "www.youtu.be") {
+    videoId = url.pathname.split("/").filter(Boolean)[0] ?? null;
+  } else if (youtubeHosts.has(host)) {
+    if (url.pathname === "/watch") {
+      videoId = url.searchParams.get("v");
+    } else {
+      videoId = url.pathname.match(/^\/(?:embed|live|shorts)\/([^/]+)/)?.[1] ?? null;
+    }
+  }
+
+  return videoId && /^[\w-]{11}$/.test(videoId) ? videoId : null;
+}
+
+function openVideoPlayer(event) {
+  const { propId, videoUrl } = event.detail ?? {};
+  if (typeof propId !== "string") return;
+
+  activeVideoPropId = propId;
+  videoReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  videoUrlInput.value = typeof videoUrl === "string" ? videoUrl : "";
+  videoPlayerHint.textContent = videoUrlInput.value
+    ? "ลิงก์ที่บันทึกไว้พร้อมเล่นแล้ว"
+    : "รองรับลิงก์ YouTube, youtu.be และ Shorts";
+  videoDialog.showModal();
+  videoUrlInput.focus();
+}
+
+function closeVideoPlayer() {
+  activeVideoPropId = null;
+  const returnTarget = videoReturnFocus;
+  videoReturnFocus = null;
+  if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
+}
 
 function updateEmptyState() {
   emptyState.hidden = notes.length > 0 || propsLayer.childElementCount > 0;
@@ -115,25 +176,27 @@ function showStatus(message, undoAction = null) {
   window.clearTimeout(statusTimer);
   if (statusTarget) {
     statusTarget.textContent = "";
-    statusTarget.classList.remove("is-visible");
+    statusTarget.classList.remove("is-visible", "has-undo");
   }
 
   const catBubble = document.querySelector(
     '.prop[data-type="lucky-cat"] .prop-notification-bubble',
   );
-  statusTarget = undoAction ? statusMessage : catBubble ?? statusMessage;
+  statusTarget = catBubble ?? statusMessage;
   statusTarget.textContent = message;
   if (statusTarget !== statusMessage) statusTarget.classList.add("is-visible");
 
   if (undoAction) {
+    statusTarget.classList.add("has-undo");
     const undoButton = document.createElement("button");
     undoButton.type = "button";
     undoButton.className = "status-undo-button";
-    undoButton.textContent = "เลิกทำ";
+    undoButton.textContent = "เอากลับมา";
     undoButton.setAttribute("aria-label", "เลิกทำรายการล่าสุด");
     undoButton.addEventListener("click", () => {
       window.clearTimeout(statusTimer);
       statusTarget.textContent = "";
+      statusTarget.classList.remove("is-visible", "has-undo");
       statusTarget = null;
       statusTimer = null;
       undoAction();
@@ -145,7 +208,7 @@ function showStatus(message, undoAction = null) {
   const timer = window.setTimeout(() => {
     if (statusTimer !== timer) return;
     target.textContent = "";
-    target.classList.remove("is-visible");
+    target.classList.remove("is-visible", "has-undo");
     if (statusTarget === target) statusTarget = null;
   }, undoAction ? 7000 : 3500);
   statusTimer = timer;
@@ -486,6 +549,34 @@ function createNote(event) {
 }
 
 document.addEventListener("morningnote:create-note", createNote);
+document.addEventListener("morningnote:open-player", openVideoPlayer);
+videoForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const videoId = getYouTubeVideoId(videoUrlInput.value);
+  if (!videoId) {
+    videoPlayerHint.textContent = "ลิงก์ไม่ถูกต้อง กรุณาวางลิงก์ YouTube หรือ Shorts";
+    videoUrlInput.focus();
+    return;
+  }
+
+  const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  document.dispatchEvent(
+    new CustomEvent("morningnote:update-prop-video", {
+      detail: { propId: activeVideoPropId, videoUrl, videoId },
+    }),
+  );
+  videoDialog.close();
+});
+document.querySelector("#close-video").addEventListener("click", () => videoDialog.close());
+videoDialog.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  videoDialog.close();
+});
+videoDialog.addEventListener("close", closeVideoPlayer);
+videoDialog.addEventListener("click", (event) => {
+  if (event.target === videoDialog) videoDialog.close();
+});
 document.querySelector("#save-note").addEventListener("click", () => closeNoteEditor(true));
 document.querySelector("#close-note").addEventListener("click", () => closeNoteEditor(true));
 document.querySelector("#cancel-note").addEventListener("click", () => closeNoteEditor(false));
