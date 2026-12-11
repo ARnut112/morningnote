@@ -3,6 +3,7 @@
 (() => {
   const STORAGE = "morningnote.props.v1";
   const MIN_SCALE = 0.3;
+  const MOBILE_MIN_SCALE = 0.12;
   const MAX_SCALE = 1.6;
   const MIN_VISIBLE = 24;
   const DRAG_START = 6;
@@ -12,6 +13,7 @@
   const CAT_MOOD_MAX_DURATION = 5_000;
   const CAT_REMINDER_DURATION = 60_000;
   const NOTE_PROP_IDS = new Set(["sticky-yellow", "paper-note", "sticky-smile", "sticky-heart"]);
+  const SYSTEM_PROP_IDS = new Set(["clock"]);
   const CAT_MOODS = [
     { text: "เมี๊ยว~~", isHeart: false },
     { text: "💖", isHeart: true },
@@ -26,6 +28,9 @@
   const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
   const catalog = new Map(PROP_CATALOG.map((d) => [d.id, d]));
+  const compactLandscape = window.matchMedia(
+    "(orientation: landscape) and (max-width: 950px) and (max-height: 600px)",
+  );
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const frameCache = new Map();
   const animState = new WeakMap();
@@ -101,8 +106,12 @@
   const dock = document.querySelector("#prop-dock");
   const tabsEl = document.querySelector("#dock-tabs");
   const itemsEl = document.querySelector("#dock-items");
+  const featuredItemsEl = document.querySelector("#featured-props");
+  const standardItemsEl = document.querySelector("#standard-props");
+  const captureButton = document.querySelector("#capture-workspace");
   const closeBtn = document.querySelector("#dock-close");
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+  const minScale = () => compactLandscape.matches ? MOBILE_MIN_SCALE : MIN_SCALE;
 
   function formatClockTime(date) {
     const hours = String(date.getHours()).padStart(2, "0");
@@ -235,7 +244,7 @@
         type: p.type,
         x: p.x,
         y: p.y,
-        s: clamp(p.s, MIN_SCALE, MAX_SCALE),
+        s: clamp(p.s, minScale(), MAX_SCALE),
         z: Math.max(1, Math.floor(p.z)),
         flip: p.flip === true,
       }));
@@ -261,12 +270,29 @@
     return { w: Math.round(def.w * p.s), h: Math.round(def.h * p.s) };
   }
 
+  function propBounds() {
+    if (!compactLandscape.matches) {
+      return { left: 0, right: scene.clientWidth };
+    }
+
+    const artworkWidth = Math.min(scene.clientWidth, scene.clientHeight * (16 / 9));
+    const left = (scene.clientWidth - artworkWidth) / 2;
+    return { left, right: left + artworkWidth };
+  }
+
   function clampProp(p) {
     const { w, h } = sizeOf(p);
-    const visibleWidth = Math.min(MIN_VISIBLE, Math.max(8, Math.round(w * 0.25)));
-    const visibleHeight = Math.min(MIN_VISIBLE, Math.max(8, Math.round(h * 0.25)));
-    p.x = clamp(p.x, visibleWidth - w, scene.clientWidth - visibleWidth);
-    p.y = clamp(p.y, visibleHeight - h, scene.clientHeight - visibleHeight);
+    if (!compactLandscape.matches) {
+      const visibleWidth = Math.min(MIN_VISIBLE, Math.max(8, Math.round(w * 0.25)));
+      const visibleHeight = Math.min(MIN_VISIBLE, Math.max(8, Math.round(h * 0.25)));
+      p.x = clamp(p.x, visibleWidth - w, scene.clientWidth - visibleWidth);
+      p.y = clamp(p.y, visibleHeight - h, scene.clientHeight - visibleHeight);
+      return;
+    }
+
+    const bounds = propBounds();
+    p.x = clamp(p.x, bounds.left, Math.max(bounds.left, bounds.right - w));
+    p.y = clamp(p.y, 0, Math.max(0, scene.clientHeight - h));
   }
 
   function apply(p, el) {
@@ -413,7 +439,7 @@
   function rescale(p, factor) {
     const el = elementFor(p.id);
     const before = sizeOf(p);
-    p.s = clamp(Math.round(p.s * factor * 1000) / 1000, MIN_SCALE, MAX_SCALE);
+    p.s = clamp(Math.round(p.s * factor * 1000) / 1000, minScale(), MAX_SCALE);
     const after = sizeOf(p);
     // ขยาย/ย่อรอบจุดกึ่งกลาง ไม่ให้ชิ้นงานกระโดด
     p.x += (before.w - after.w) / 2;
@@ -564,39 +590,86 @@
     );
   }
 
+  function propGroup(def) {
+    if (NOTE_PROP_IDS.has(def.id)) return "writing";
+    if (def.anim || SYSTEM_PROP_IDS.has(def.id)) return "featured";
+    return "standard";
+  }
+
+  function createDockItem(def) {
+    const button = document.createElement("button");
+    const group = propGroup(def);
+    button.type = "button";
+    button.className = "dock-item";
+    button.dataset.type = def.id;
+    button.dataset.group = group;
+    button.title = group === "writing" ? `วาง${def.name} — คลิกเพื่อเขียนโน้ต` : `วาง${def.name}`;
+
+    const img = new Image();
+    img.src = `${PROP_ASSET_PATH}/${def.id}.png`;
+    img.alt = "";
+    img.draggable = false;
+    img.loading = "lazy";
+
+    const label = document.createElement("span");
+    label.textContent = def.name;
+    button.append(img, label);
+
+    if (group === "featured") {
+      button.classList.add("dock-item-featured");
+      button.setAttribute("aria-label", `${def.name} — พร็อพมีระบบ`);
+      const badge = document.createElement("span");
+      badge.className = "dock-feature-badge";
+      badge.setAttribute("aria-hidden", "true");
+      badge.textContent = "★";
+      button.append(badge);
+    } else if (group === "writing") {
+      button.classList.add("dock-item-note-source");
+      button.setAttribute("aria-label", `${def.name} — พร็อพสำหรับเขียนโน้ต`);
+      const badge = document.createElement("span");
+      badge.className = "dock-note-badge";
+      badge.setAttribute("aria-hidden", "true");
+      badge.textContent = "✎";
+      button.append(badge);
+    }
+
+    return button;
+  }
+
   function renderItems() {
     const list = PROP_CATALOG.filter((d) => activeCategory === "all" || d.cat === activeCategory);
+    const groups = [
+      { id: "featured", title: "พร็อพมีระบบ" },
+      { id: "writing", title: "พร็อพเขียนโน้ต" },
+      { id: "standard", title: "พร็อพทั่วไป" },
+    ];
     itemsEl.replaceChildren(
-      ...list.map((def) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "dock-item";
-        button.dataset.type = def.id;
-        const isNoteSource = NOTE_PROP_IDS.has(def.id);
-        button.title = isNoteSource ? `วาง${def.name} — คลิกเพื่อเขียนโน้ต` : `วาง${def.name}`;
+      ...groups.flatMap((group) => {
+        const groupItems = list.filter((def) => propGroup(def) === group.id);
+        if (groupItems.length === 0) return [];
 
-        const img = new Image();
-        img.src = `${PROP_ASSET_PATH}/${def.id}.png`;
-        img.alt = "";
-        img.draggable = false;
-        img.loading = "lazy";
-
-        const label = document.createElement("span");
-        label.textContent = def.name;
-        button.append(img, label);
-        if (isNoteSource) {
-          button.classList.add("dock-item-note-source");
-          button.setAttribute("aria-label", `${def.name} — คลิกเพื่อสร้างโน้ต`);
-          const badge = document.createElement("span");
-          badge.className = "dock-note-badge";
-          badge.setAttribute("aria-hidden", "true");
-          badge.textContent = "✦";
-          button.append(badge);
-        }
-        return button;
+        const section = document.createElement("section");
+        section.className = `dock-group dock-group-${group.id}`;
+        const heading = document.createElement("h2");
+        heading.className = "dock-group-title";
+        heading.textContent = group.title;
+        const groupItemsEl = document.createElement("div");
+        groupItemsEl.className = "dock-group-items";
+        groupItemsEl.append(...groupItems.map(createDockItem));
+        section.append(heading, groupItemsEl);
+        return [section];
       }),
     );
     itemsEl.scrollLeft = 0;
+
+    const featuredProps = PROP_CATALOG.filter((def) => propGroup(def) === "featured");
+    const writingProps = PROP_CATALOG.filter((def) => propGroup(def) === "writing");
+    featuredItemsEl.replaceChildren(
+      ...[...featuredProps, ...writingProps].map(createDockItem),
+    );
+    standardItemsEl.replaceChildren(
+      ...PROP_CATALOG.filter((def) => propGroup(def) === "standard").map(createDockItem),
+    );
   }
 
   tabsEl.addEventListener("click", (event) => {
@@ -616,6 +689,12 @@
     }
     addProp(item.dataset.type);
     setDockOpen(false);
+  });
+
+  document.querySelector(".scene-prop-rails").addEventListener("click", (event) => {
+    const item = event.target.closest(".dock-item");
+    if (!item) return;
+    addProp(item.dataset.type);
   });
 
   // ลากจากคลังลงฉากได้เลย (เมาส์/ปากกา) — บนจอสัมผัสใช้การแตะเพื่อวางแทน
@@ -661,6 +740,177 @@
     setDockOpen(false);
     toggle.focus();
   });
+
+  function backgroundImageSource(element) {
+    const match = getComputedStyle(element).backgroundImage.match(/url\(["']?(.*?)["']?\)/);
+    return match?.[1] ?? null;
+  }
+
+  async function loadImage(source) {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    if (!image.naturalWidth || !image.naturalHeight) {
+      throw new Error(`Workspace image is empty: ${source}`);
+    }
+    return image;
+  }
+
+  function drawCover(context, image, width, height, zoom = 1) {
+    const targetWidth = width * zoom;
+    const targetHeight = height * zoom;
+    const factor = Math.max(targetWidth / image.naturalWidth, targetHeight / image.naturalHeight);
+    const imageWidth = image.naturalWidth * factor;
+    const imageHeight = image.naturalHeight * factor;
+    context.drawImage(
+      image,
+      (width - imageWidth) / 2,
+      (height - imageHeight) / 2,
+      imageWidth,
+      imageHeight,
+    );
+  }
+
+  function drawDomImage(context, image, boardRect, mirrored = false) {
+    if (!image.complete || !image.naturalWidth) return;
+    const rect = image.getBoundingClientRect();
+    const x = rect.left - boardRect.left;
+    const y = rect.top - boardRect.top;
+    if (!mirrored) {
+      context.drawImage(image, x, y, rect.width, rect.height);
+      return;
+    }
+
+    const parentRect = image.closest(".prop").getBoundingClientRect();
+    const centerX = parentRect.left - boardRect.left + parentRect.width / 2;
+    const centerY = parentRect.top - boardRect.top + parentRect.height / 2;
+    context.save();
+    context.translate(centerX, centerY);
+    context.scale(-1, 1);
+    context.drawImage(
+      image,
+      x - centerX,
+      y - centerY,
+      rect.width,
+      rect.height,
+    );
+    context.restore();
+  }
+
+  function drawClockDisplay(context, display, boardRect) {
+    const rect = display.getBoundingClientRect();
+    const style = getComputedStyle(display);
+    const x = rect.left - boardRect.left;
+    const y = rect.top - boardRect.top;
+    context.fillStyle = style.backgroundColor;
+    context.fillRect(x, y, rect.width, rect.height);
+    context.strokeStyle = style.borderTopColor;
+    context.lineWidth = parseFloat(style.borderTopWidth) || 1;
+    context.strokeRect(x, y, rect.width, rect.height);
+    context.fillStyle = style.color;
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(display.textContent, x + rect.width / 2, y + rect.height / 2);
+  }
+
+  async function createWorkspaceCanvas() {
+    const boardRect = scene.getBoundingClientRect();
+    const width = Math.round(boardRect.width);
+    const height = Math.round(boardRect.height);
+    if (width <= 0 || height <= 0) {
+      throw new Error("Workspace has no drawable area.");
+    }
+
+    const backgroundElement = compactLandscape.matches
+      ? document.querySelector(".scene-art")
+      : scene;
+    const backgroundSource = backgroundImageSource(backgroundElement);
+    if (!backgroundSource) throw new Error("Workspace background image is unavailable.");
+    const backgroundImage = await loadImage(backgroundSource);
+    const backdropSource = compactLandscape.matches
+      ? backgroundImageSource(document.querySelector(".scene-backdrop"))
+      : null;
+    const backdropImage = backdropSource ? await loadImage(backdropSource) : null;
+
+    const noteImages = [...scene.querySelectorAll(".note-prop-image")];
+    const propsToDraw = [...layer.querySelectorAll(".prop")];
+    const overlayImages = [
+      ...noteImages,
+      ...propsToDraw.map((prop) => prop.querySelector("img")).filter(Boolean),
+    ];
+    await Promise.all(overlayImages.map((image) => image.decode()));
+
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is unavailable.");
+    context.scale(scale, scale);
+    context.imageSmoothingEnabled = false;
+    context.fillStyle = getComputedStyle(scene).backgroundColor;
+    context.fillRect(0, 0, width, height);
+
+    if (backdropImage) {
+      context.save();
+      context.beginPath();
+      context.rect(0, 0, width, height);
+      context.clip();
+      context.filter = "blur(10px) brightness(0.62)";
+      drawCover(context, backdropImage, width, height, 1.04);
+      context.restore();
+      const artworkWidth = backgroundImage.naturalWidth * (height / backgroundImage.naturalHeight);
+      context.drawImage(
+        backgroundImage,
+        (width - artworkWidth) / 2,
+        0,
+        artworkWidth,
+        height,
+      );
+    } else {
+      drawCover(context, backgroundImage, width, height);
+    }
+
+    propsToDraw
+      .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex))
+      .forEach((prop) => {
+        const image = prop.querySelector("img");
+        if (image) drawDomImage(context, image, boardRect, prop.classList.contains("is-flipped"));
+        const clockDisplay = prop.querySelector(".prop-clock-display");
+        if (clockDisplay) drawClockDisplay(context, clockDisplay, boardRect);
+      });
+    noteImages.forEach((image) => drawDomImage(context, image, boardRect));
+
+    return canvas;
+  }
+
+  async function captureWorkspace() {
+    captureButton.disabled = true;
+    showStatus("กำลังบันทึกภาพโต๊ะทำงาน…");
+    try {
+      const canvas = await createWorkspaceCanvas();
+      const imageBlob = await new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error("Could not create PNG image."));
+        }, "image/png");
+      });
+      const link = document.createElement("a");
+      link.download = `morningnote-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
+      link.href = URL.createObjectURL(imageBlob);
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1_000);
+      showStatus("บันทึกภาพโต๊ะทำงานแล้ว");
+    } catch (error) {
+      console.error("Could not capture workspace.", error);
+      showStatus("บันทึกภาพไม่สำเร็จ กรุณาลองอีกครั้ง");
+    } finally {
+      captureButton.disabled = false;
+    }
+  }
+
+  captureButton.addEventListener("click", captureWorkspace);
 
   window.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;

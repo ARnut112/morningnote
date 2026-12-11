@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#34384e" />
     <meta name="description" content="พื้นที่จดโน้ตเล็ก ๆ ที่ขยับ จัดวาง และเก็บไว้ในเบราว์เซอร์ของคุณได้" />
     <title>Morningnote — โน๊ตน่าร๊ากกก</title>
-    <link rel="stylesheet" href="styles.css?v=22" />
+    <link rel="stylesheet" href="styles.css?v=28" />
     <script src="props.js?v=2" defer></script>
     <script src="app.js?v=3" defer></script>
-    <script src="decor.js?v=4" defer></script>
+    <script src="decor.js?v=12" defer></script>
   </head>
   <body>
     <header class="toolbar">
@@ -17,6 +17,12 @@
         <span class="brand-mark" aria-hidden="true">✳</span>
         <span><strong>Morningnote</strong><small>วันนี้มีอะไรที่ต้องทำ จดไว้เลย</small></span>
       </a>
+      <button class="capture-button" id="capture-workspace" type="button" aria-label="บันทึกภาพโต๊ะทำงาน" title="บันทึกภาพโต๊ะทำงาน">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7.5h3l1.4-2h7.2l1.4 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z" />
+          <circle cx="12" cy="13" r="3.5" />
+        </svg>
+      </button>
     </header>
 
     <main>
@@ -27,6 +33,16 @@
         aria-describedby="board-help">
         <div class="scene-backdrop" aria-hidden="true"></div>
         <div class="scene-art" aria-hidden="true"></div>
+        <div class="scene-prop-rails" aria-label="รายการพร็อพแบบด่วน">
+          <section class="scene-prop-rail scene-prop-rail-featured" aria-label="พร็อพมีระบบและพร็อพเขียนโน้ต">
+            <h2>พร็อพพิเศษ</h2>
+            <div class="scene-prop-rail-items" id="featured-props"></div>
+          </section>
+          <section class="scene-prop-rail scene-prop-rail-standard" aria-label="พร็อพทั่วไป">
+            <h2>พร็อพทั่วไป</h2>
+            <div class="scene-prop-rail-items" id="standard-props"></div>
+          </section>
+        </div>
         <div class="window-glow" aria-hidden="true"></div>
         <div class="props" id="props"></div>
         <button
