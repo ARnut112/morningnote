@@ -1,4 +1,11 @@
 const STORAGE_KEY = "morningnote.notes.v1";
+const PROPS_STORAGE_KEY = "morningnote.props.v1";
+const BRAND_COPY_HIDDEN_KEY = "morningnote.brand-copy-hidden.v1";
+const WORKSPACE_BACKUP_FORMAT = "morningnote-workspace";
+const WORKSPACE_BACKUP_VERSION = 1;
+const MAX_WORKSPACE_BACKUP_BYTES = 10 * 1024 * 1024;
+const FOCUS_TIMER_STORAGE_KEY = "morningnote.focus-timer.v1";
+const FOCUS_TIMER_DURATION_MS = 25 * 60 * 1000;
 const EDGE_PADDING = 8;
 const TITLE_BUBBLE_VISIBLE_DURATION = 3 * 60 * 1000;
 const TITLE_BUBBLE_HIDDEN_DURATION = 30 * 1000;
@@ -25,7 +32,22 @@ const propsLayer = document.querySelector("#props");
 const statusMessage = document.querySelector("#status-message");
 const noteCount = document.querySelector("#note-count");
 const emptyState = document.querySelector("#empty-state");
+const workspaceMenuDialog = document.querySelector("#workspace-menu-dialog");
+const openWorkspaceMenuButton = document.querySelector("#open-workspace-menu");
+const brandCopy = document.querySelector("#brand-copy");
+const showBrandCopyToggle = document.querySelector("#show-brand-copy");
+const workspaceMenuStatus = document.querySelector("#workspace-menu-status");
+const restoreBackupInput = document.querySelector("#workspace-backup-file");
+const restoreConfirmation = document.querySelector("#restore-confirmation");
+const restoreConfirmationMessage = document.querySelector("#restore-confirmation-message");
+const clearConfirmation = document.querySelector("#clear-confirmation");
+const captureWorkspaceButton = document.querySelector("#capture-workspace");
 const noteDialog = document.querySelector("#note-dialog");
+const focusTimerDialog = document.querySelector("#focus-timer-dialog");
+const focusTimerDisplay = document.querySelector("#focus-timer-display");
+const focusTimerMessage = document.querySelector("#focus-timer-message");
+const focusTimerToggle = document.querySelector("#toggle-focus-timer");
+const focusTimerReset = document.querySelector("#reset-focus-timer");
 const videoDialog = document.querySelector("#video-dialog");
 const videoForm = document.querySelector("#video-form");
 const videoUrlInput = document.querySelector("#video-url");
@@ -51,6 +73,11 @@ let isCreatingNote = false;
 let draftStyleId = null;
 let editorReturnFocus = null;
 let videoReturnFocus = null;
+let focusTimerReturnFocus = null;
+let focusTimerExpiredOnLoad = false;
+let focusTimer;
+let workspaceMenuReturnFocus = null;
+let pendingWorkspaceBackup = null;
 
 function getYouTubeVideoId(value) {
   let url;
@@ -213,6 +240,415 @@ function showStatus(message, undoAction = null) {
   }, undoAction ? 7000 : 3500);
   statusTimer = timer;
 }
+
+function setWorkspaceMenuStatus(message) {
+  workspaceMenuStatus.textContent = message;
+}
+
+function applyBrandCopyVisibility(visible) {
+  brandCopy.hidden = !visible;
+  showBrandCopyToggle.checked = visible;
+}
+
+function initializeBrandCopyVisibility() {
+  try {
+    applyBrandCopyVisibility(localStorage.getItem(BRAND_COPY_HIDDEN_KEY) !== "true");
+  } catch (error) {
+    console.error("Could not load brand display preference.", error);
+    applyBrandCopyVisibility(true);
+  }
+}
+
+function getCurrentProps() {
+  const detail = { props: null };
+  document.dispatchEvent(new CustomEvent("morningnote:read-props", { detail }));
+  if (!Array.isArray(detail.props)) throw new Error("อ่านพร็อพบนโต๊ะไม่สำเร็จ");
+  return detail.props;
+}
+
+function normalizeWorkspaceBackup(data) {
+  if (
+    data === null ||
+    typeof data !== "object" ||
+    data.format !== WORKSPACE_BACKUP_FORMAT ||
+    data.version !== WORKSPACE_BACKUP_VERSION
+  ) {
+    throw new Error("ไฟล์นี้ไม่ใช่ข้อมูลสำรอง Morningnote ที่รองรับ");
+  }
+  if (!Array.isArray(data.notes) || !Array.isArray(data.props)) {
+    throw new Error("ข้อมูลในไฟล์สำรองไม่ครบ");
+  }
+
+  const noteIds = new Set();
+  const normalizedNotes = data.notes.map((note, index) => {
+    if (!isValidNote(note) || note.id.trim() === "" || noteIds.has(note.id)) {
+      throw new Error(`ข้อมูลโน้ตลำดับที่ ${index + 1} ไม่ถูกต้อง`);
+    }
+    noteIds.add(note.id);
+    return {
+      id: note.id,
+      title: typeof note.title === "string" ? note.title : "",
+      content: note.content,
+      styleId: NOTE_STYLES.some((style) => style.id === note.styleId)
+        ? note.styleId
+        : getDefaultStyleId(note.id),
+      x: Math.max(EDGE_PADDING, note.x),
+      y: Math.max(EDGE_PADDING, note.y),
+      zIndex: Math.max(1, Math.floor(note.zIndex)),
+    };
+  });
+
+  const propIds = new Set();
+  const normalizedProps = data.props.map((prop, index) => {
+    if (
+      prop === null ||
+      typeof prop !== "object" ||
+      typeof prop.id !== "string" ||
+      prop.id.trim() === "" ||
+      propIds.has(prop.id) ||
+      !PROP_CATALOG.some((definition) => definition.id === prop.type) ||
+      ![prop.x, prop.y, prop.s, prop.z].every(Number.isFinite) ||
+      prop.s <= 0
+    ) {
+      throw new Error(`ข้อมูลพร็อพลำดับที่ ${index + 1} ไม่ถูกต้อง`);
+    }
+    propIds.add(prop.id);
+
+    const videoId =
+      prop.type === "monitor"
+        ? (/^[\w-]{11}$/.test(prop.videoId ?? "")
+            ? prop.videoId
+            : getYouTubeVideoId(typeof prop.videoUrl === "string" ? prop.videoUrl : "") ?? "")
+        : "";
+    return {
+      id: prop.id,
+      type: prop.type,
+      x: prop.x,
+      y: prop.y,
+      s: Math.min(1.6, Math.max(0.12, prop.s)),
+      z: Math.max(1, Math.floor(prop.z)),
+      flip: prop.flip === true,
+      videoUrl: videoId ? `https://www.youtube.com/watch?v=${videoId}` : "",
+      videoId,
+    };
+  });
+
+  return { notes: normalizedNotes, props: normalizedProps };
+}
+
+function restoreStorageValue(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+    return true;
+  } catch (error) {
+    console.error(`Could not restore ${key} after a failed workspace update.`, error);
+    return false;
+  }
+}
+
+function replaceWorkspaceData(nextNotes, nextProps) {
+  let previousNotesValue;
+  let previousPropsValue;
+  try {
+    previousNotesValue = localStorage.getItem(STORAGE_KEY);
+    previousPropsValue = localStorage.getItem(PROPS_STORAGE_KEY);
+  } catch (error) {
+    console.error("Could not read the current workspace before replacing it.", error);
+    setWorkspaceMenuStatus("อ่านข้อมูลเดิมไม่สำเร็จ จึงยังไม่ได้เปลี่ยนโต๊ะ");
+    return false;
+  }
+
+  let previousProps;
+  try {
+    previousProps = getCurrentProps();
+  } catch (error) {
+    console.error("Could not read the current props before replacing the workspace.", error);
+    setWorkspaceMenuStatus("อ่านพร็อพเดิมไม่สำเร็จ จึงยังไม่ได้เปลี่ยนโต๊ะ");
+    return false;
+  }
+  const previousNotes = notes;
+  const previousTopZIndex = topZIndex;
+
+  const rollback = (error) => {
+    console.error("Could not replace workspace data.", error);
+    const notesRestored = restoreStorageValue(STORAGE_KEY, previousNotesValue);
+    const propsRestored = restoreStorageValue(PROPS_STORAGE_KEY, previousPropsValue);
+    notes = previousNotes;
+    topZIndex = previousTopZIndex;
+    renderNotes();
+    normalizeNotePositions(false);
+    const restoredPropState = { props: previousProps, success: false };
+    document.dispatchEvent(
+      new CustomEvent("morningnote:replace-props", { detail: restoredPropState }),
+    );
+    setWorkspaceMenuStatus(
+      notesRestored && propsRestored && restoredPropState.success
+        ? "เปลี่ยนข้อมูลไม่สำเร็จ ข้อมูลเดิมยังอยู่ครบ"
+        : "เกิดข้อผิดพลาดและกู้คืนข้อมูลเดิมได้ไม่ครบ กรุณาดาวน์โหลดข้อมูลสำรองก่อนทำรายการอื่น",
+    );
+    return false;
+  };
+
+  try {
+    notes = nextNotes;
+    topZIndex = notes.reduce((highest, note) => Math.max(highest, note.zIndex), 0);
+    renderNotes();
+    normalizeNotePositions(false);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+    localStorage.setItem(PROPS_STORAGE_KEY, JSON.stringify(nextProps));
+  } catch (error) {
+    return rollback(error);
+  }
+
+  const replacement = { props: nextProps, success: false };
+  document.dispatchEvent(new CustomEvent("morningnote:replace-props", { detail: replacement }));
+  if (!replacement.success) return rollback(new Error("Could not update the displayed props."));
+  return true;
+}
+
+function downloadWorkspaceBackup() {
+  try {
+    const backup = {
+      format: WORKSPACE_BACKUP_FORMAT,
+      version: WORKSPACE_BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+      notes,
+      props: getCurrentProps(),
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `morningnote-backup-${backup.exportedAt.slice(0, 10)}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setWorkspaceMenuStatus("ดาวน์โหลดข้อมูลสำรองแล้ว");
+  } catch (error) {
+    console.error("Could not create workspace backup.", error);
+    setWorkspaceMenuStatus("สร้างข้อมูลสำรองไม่สำเร็จ กรุณาลองอีกครั้ง");
+  }
+}
+
+function openWorkspaceMenu() {
+  workspaceMenuReturnFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  workspaceMenuDialog.showModal();
+  openWorkspaceMenuButton.setAttribute("aria-expanded", "true");
+  document.querySelector("#close-workspace-menu").focus();
+}
+
+function closeWorkspaceMenu() {
+  workspaceMenuDialog.close();
+}
+
+function resetWorkspaceMenuConfirmations() {
+  restoreConfirmation.hidden = true;
+  clearConfirmation.hidden = true;
+  restoreBackupInput.value = "";
+  pendingWorkspaceBackup = null;
+}
+
+function closeWorkspaceMenuForAction() {
+  workspaceMenuReturnFocus = null;
+  closeWorkspaceMenu();
+}
+
+async function readWorkspaceBackupFile() {
+  const file = restoreBackupInput.files?.[0];
+  if (!file) return;
+  restoreBackupInput.value = "";
+
+  if (file.size > MAX_WORKSPACE_BACKUP_BYTES) {
+    setWorkspaceMenuStatus("ไฟล์ใหญ่เกินไป (จำกัด 10 MB)");
+    return;
+  }
+
+  try {
+    pendingWorkspaceBackup = normalizeWorkspaceBackup(JSON.parse(await file.text()));
+    restoreConfirmationMessage.textContent =
+      `ไฟล์ ${file.name} มี ${pendingWorkspaceBackup.notes.length} โน้ต และ ${pendingWorkspaceBackup.props.length} พร็อพ รวมลิงก์คลิป การกู้คืนจะแทนที่โน้ตและพร็อพเดิม แต่คงตัวจับเวลาและการตั้งค่าไว้`;
+    restoreConfirmation.hidden = false;
+    clearConfirmation.hidden = true;
+    setWorkspaceMenuStatus("ตรวจสอบไฟล์สำรองแล้ว");
+    document.querySelector("#confirm-workspace-restore").focus();
+  } catch (error) {
+    pendingWorkspaceBackup = null;
+    setWorkspaceMenuStatus(
+      error instanceof SyntaxError
+        ? "อ่านไฟล์ JSON ไม่สำเร็จ"
+        : error instanceof Error
+          ? error.message
+          : "อ่านไฟล์สำรองไม่สำเร็จ",
+    );
+  }
+}
+
+function idleFocusTimer() {
+  return { status: "idle", remainingMs: FOCUS_TIMER_DURATION_MS, endsAt: 0 };
+}
+
+function loadFocusTimer() {
+  try {
+    const raw = localStorage.getItem(FOCUS_TIMER_STORAGE_KEY);
+    if (raw === null) return idleFocusTimer();
+
+    const saved = JSON.parse(raw);
+    if (
+      saved?.status === "running" &&
+      Number.isFinite(saved.endsAt) &&
+      saved.endsAt > 0
+    ) {
+      const remainingMs = Math.max(0, saved.endsAt - Date.now());
+      if (remainingMs === 0) {
+        focusTimerExpiredOnLoad = true;
+        return { status: "completed", remainingMs: 0, endsAt: 0 };
+      }
+      return { status: "running", remainingMs, endsAt: saved.endsAt };
+    }
+
+    if (
+      saved?.status === "paused" &&
+      Number.isFinite(saved.remainingMs) &&
+      saved.remainingMs > 0 &&
+      saved.remainingMs <= FOCUS_TIMER_DURATION_MS
+    ) {
+      return { status: "paused", remainingMs: saved.remainingMs, endsAt: 0 };
+    }
+
+    if (saved?.status === "completed") {
+      return { status: "completed", remainingMs: 0, endsAt: 0 };
+    }
+
+    if (saved?.status === "idle") return idleFocusTimer();
+    throw new Error("Saved focus timer has an invalid format.");
+  } catch (error) {
+    console.error("Could not load focus timer.", error);
+    return idleFocusTimer();
+  }
+}
+
+function persistFocusTimer() {
+  try {
+    localStorage.setItem(FOCUS_TIMER_STORAGE_KEY, JSON.stringify(focusTimer));
+    return true;
+  } catch (error) {
+    console.error("Could not save focus timer.", error);
+    showStatus("บันทึกสถานะตัวจับเวลาไม่สำเร็จ");
+    return false;
+  }
+}
+
+function focusTimerRemainingMs() {
+  return focusTimer.status === "running"
+    ? Math.max(0, focusTimer.endsAt - Date.now())
+    : focusTimer.remainingMs;
+}
+
+function formatFocusTimer(ms) {
+  const totalSeconds = Math.ceil(Math.max(0, ms) / 1000);
+  const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+  const seconds = String(totalSeconds % 60).padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function renderFocusTimer() {
+  const remainingMs = focusTimerRemainingMs();
+  const display = formatFocusTimer(remainingMs);
+  focusTimerDisplay.textContent = display;
+  focusTimerToggle.textContent =
+    focusTimer.status === "running"
+      ? "พักชั่วคราว"
+      : focusTimer.status === "paused"
+        ? "เริ่มต่อ"
+        : focusTimer.status === "completed"
+          ? "เริ่มใหม่"
+          : "เริ่มโฟกัส";
+  focusTimerReset.disabled = focusTimer.status === "idle";
+  focusTimerMessage.textContent =
+    focusTimer.status === "running"
+      ? "กำลังโฟกัส ทำทีละอย่างนะ"
+      : focusTimer.status === "paused"
+        ? "พักตัวจับเวลาไว้ชั่วคราว"
+        : focusTimer.status === "completed"
+          ? "ครบเวลาแล้ว พักสายตาสักครู่"
+          : "ตั้งใจทำงาน 25 นาที แล้วพักสายตาสักหน่อย";
+
+  document.dispatchEvent(
+    new CustomEvent("morningnote:focus-timer-display", {
+      detail: {
+        display: focusTimer.status === "idle" ? null : display,
+      },
+    }),
+  );
+}
+
+function openFocusTimer(event) {
+  const { propId } = event.detail ?? {};
+  if (typeof propId !== "string") return;
+
+  focusTimerReturnFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  renderFocusTimer();
+  focusTimerDialog.showModal();
+  focusTimerToggle.focus();
+}
+
+function closeFocusTimer() {
+  const returnTarget = focusTimerReturnFocus;
+  focusTimerReturnFocus = null;
+  if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
+}
+
+function toggleFocusTimer() {
+  if (focusTimer.status === "running") {
+    const remainingMs = focusTimerRemainingMs();
+    if (remainingMs === 0) {
+      completeFocusTimer();
+      return;
+    }
+    focusTimer.status = "paused";
+    focusTimer.remainingMs = remainingMs;
+    focusTimer.endsAt = 0;
+  } else {
+    const remainingMs =
+      focusTimer.status === "paused" ? focusTimer.remainingMs : FOCUS_TIMER_DURATION_MS;
+    focusTimer.status = "running";
+    focusTimer.remainingMs = remainingMs;
+    focusTimer.endsAt = Date.now() + remainingMs;
+  }
+
+  persistFocusTimer();
+  renderFocusTimer();
+}
+
+function completeFocusTimer() {
+  focusTimer.status = "completed";
+  focusTimer.remainingMs = 0;
+  focusTimer.endsAt = 0;
+  if (persistFocusTimer()) showStatus("โฟกัสครบแล้ว พักสายตาสักครู่นะ");
+  renderFocusTimer();
+}
+
+function resetFocusTimer() {
+  focusTimer = idleFocusTimer();
+  persistFocusTimer();
+  renderFocusTimer();
+}
+
+function updateFocusTimer() {
+  if (focusTimer.status === "running" && focusTimerRemainingMs() === 0) {
+    completeFocusTimer();
+    return;
+  }
+  renderFocusTimer();
+}
+
+focusTimer = loadFocusTimer();
 
 function getNotePosition(index) {
   const { width, height } = getBoardSize();
@@ -548,8 +984,89 @@ function createNote(event) {
   openNoteEditor(note.id, true);
 }
 
+initializeBrandCopyVisibility();
+openWorkspaceMenuButton.addEventListener("click", openWorkspaceMenu);
+document.querySelector("#close-workspace-menu").addEventListener("click", closeWorkspaceMenu);
+workspaceMenuDialog.addEventListener("close", () => {
+  openWorkspaceMenuButton.setAttribute("aria-expanded", "false");
+  resetWorkspaceMenuConfirmations();
+  setWorkspaceMenuStatus("");
+  const returnTarget = workspaceMenuReturnFocus;
+  workspaceMenuReturnFocus = null;
+  if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
+});
+workspaceMenuDialog.addEventListener("click", (event) => {
+  if (event.target === workspaceMenuDialog) closeWorkspaceMenu();
+});
+showBrandCopyToggle.addEventListener("change", () => {
+  const visible = showBrandCopyToggle.checked;
+  applyBrandCopyVisibility(visible);
+  try {
+    if (visible) localStorage.removeItem(BRAND_COPY_HIDDEN_KEY);
+    else localStorage.setItem(BRAND_COPY_HIDDEN_KEY, "true");
+    setWorkspaceMenuStatus("");
+  } catch (error) {
+    console.error("Could not save brand display preference.", error);
+    setWorkspaceMenuStatus("บันทึกการตั้งค่าการแสดงชื่อไม่สำเร็จ");
+  }
+});
+document.querySelector("#download-workspace-backup").addEventListener("click", downloadWorkspaceBackup);
+document.querySelector("#choose-workspace-backup").addEventListener("click", () => {
+  clearConfirmation.hidden = true;
+  restoreBackupInput.click();
+});
+restoreBackupInput.addEventListener("change", readWorkspaceBackupFile);
+document.querySelector("#confirm-workspace-restore").addEventListener("click", () => {
+  if (!pendingWorkspaceBackup) return;
+  if (!replaceWorkspaceData(pendingWorkspaceBackup.notes, pendingWorkspaceBackup.props)) return;
+  resetWorkspaceMenuConfirmations();
+  setWorkspaceMenuStatus("กู้คืนโต๊ะทำงานแล้ว");
+});
+document.querySelector("#cancel-workspace-restore").addEventListener("click", () => {
+  restoreConfirmation.hidden = true;
+  pendingWorkspaceBackup = null;
+  setWorkspaceMenuStatus("");
+  document.querySelector("#choose-workspace-backup").focus();
+});
+document.querySelector("#clear-workspace").addEventListener("click", () => {
+  pendingWorkspaceBackup = null;
+  restoreConfirmation.hidden = true;
+  clearConfirmation.hidden = false;
+  setWorkspaceMenuStatus("");
+  document.querySelector("#confirm-clear-workspace").focus();
+});
+document.querySelector("#confirm-clear-workspace").addEventListener("click", () => {
+  if (!replaceWorkspaceData([], [])) return;
+  clearConfirmation.hidden = true;
+  setWorkspaceMenuStatus("ล้างโน้ตและพร็อพบนโต๊ะแล้ว");
+});
+document.querySelector("#cancel-clear-workspace").addEventListener("click", () => {
+  clearConfirmation.hidden = true;
+  setWorkspaceMenuStatus("");
+  document.querySelector("#clear-workspace").focus();
+});
+noteSearchButton.addEventListener("click", closeWorkspaceMenuForAction);
+captureWorkspaceButton.addEventListener("click", closeWorkspaceMenuForAction);
+
 document.addEventListener("morningnote:create-note", createNote);
 document.addEventListener("morningnote:open-player", openVideoPlayer);
+document.addEventListener("morningnote:open-focus-timer", openFocusTimer);
+focusTimerToggle.addEventListener("click", toggleFocusTimer);
+focusTimerReset.addEventListener("click", resetFocusTimer);
+focusTimerDialog.addEventListener("close", closeFocusTimer);
+focusTimerDialog.addEventListener("click", (event) => {
+  if (event.target === focusTimerDialog) focusTimerDialog.close();
+});
+document.querySelector("#close-focus-timer").addEventListener("click", () => {
+  focusTimerDialog.close();
+});
+document.addEventListener("DOMContentLoaded", () => {
+  renderFocusTimer();
+  if (focusTimerExpiredOnLoad && persistFocusTimer()) {
+    showStatus("โฟกัสครบแล้ว พักสายตาสักครู่นะ");
+  }
+});
+window.setInterval(updateFocusTimer, 1000);
 videoForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const videoId = getYouTubeVideoId(videoUrlInput.value);

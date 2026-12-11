@@ -120,6 +120,8 @@
   const closeBtn = document.querySelector("#dock-close");
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
   const minScale = () => compactLandscape.matches ? MOBILE_MIN_SCALE : MIN_SCALE;
+  let focusTimerDisplay = null;
+  let clockDisplayTimeout = 0;
 
   function formatClockTime(date) {
     const hours = String(date.getHours()).padStart(2, "0");
@@ -129,22 +131,27 @@
 
   function updateClockDisplays() {
     const now = new Date();
-    const time = formatClockTime(now);
+    const time = focusTimerDisplay ?? formatClockTime(now);
     layer.querySelectorAll(".prop-clock-display").forEach((display) => {
       display.textContent = time;
-      display.dateTime = now.toISOString();
-      display.setAttribute("aria-label", `เวลาปัจจุบัน ${time}`);
+      if (focusTimerDisplay === null) display.dateTime = now.toISOString();
+      else display.removeAttribute("datetime");
+      display.setAttribute(
+        "aria-label",
+        focusTimerDisplay === null ? `เวลาปัจจุบัน ${time}` : `ตัวจับเวลาโฟกัส ${time}`,
+      );
       const prop = display.closest(".prop");
       const name = catalog.get(prop.dataset.type).name;
       prop.setAttribute(
         "aria-label",
-        `${name} — เวลา ${time} เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
+        `${name} — ${focusTimerDisplay === null ? "เวลา" : "ตัวจับเวลาโฟกัส"} ${time} คลิกเพื่อเปิดตัวจับเวลา ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
       );
     });
 
     const millisecondsUntilNextMinute =
       60_000 - (now.getSeconds() * 1_000 + now.getMilliseconds());
-    window.setTimeout(updateClockDisplays, millisecondsUntilNextMinute);
+    window.clearTimeout(clockDisplayTimeout);
+    clockDisplayTimeout = window.setTimeout(updateClockDisplays, millisecondsUntilNextMinute);
   }
 
   function requestNoteFromProp(propId) {
@@ -160,6 +167,20 @@
       }),
     );
   }
+
+  function requestFocusTimer(prop) {
+    document.dispatchEvent(
+      new CustomEvent("morningnote:open-focus-timer", {
+        detail: { propId: prop.id },
+      }),
+    );
+  }
+
+  document.addEventListener("morningnote:focus-timer-display", (event) => {
+    const { display } = event.detail ?? {};
+    focusTimerDisplay = typeof display === "string" ? display : null;
+    updateClockDisplays();
+  });
 
   function getCatReminderMessage(now) {
     const time = formatClockTime(now);
@@ -400,6 +421,9 @@
       (def.id === "monitor"
         ? '<button type="button" data-action="video" title="ตั้งค่าลิงก์คลิป" aria-label="ตั้งค่าลิงก์คลิป">▶</button>'
         : "") +
+      (def.id === "clock"
+        ? '<button type="button" data-action="timer" title="ตัวจับเวลาโฟกัส 25 นาที" aria-label="เปิดตัวจับเวลาโฟกัส">⏱</button>'
+        : "") +
       '<button type="button" data-action="flip" title="พลิกซ้าย-ขวา" aria-label="พลิกซ้าย-ขวา">⇋</button>' +
       '<button type="button" data-action="smaller" title="ย่อ" aria-label="ย่อ">−</button>' +
       '<button type="button" data-action="larger" title="ขยาย" aria-label="ขยาย">+</button>' +
@@ -599,6 +623,7 @@
     if (!button) {
       if (NOTE_PROP_IDS.has(p.type)) requestNoteFromProp(p.type);
       else if (p.type === "monitor") requestPlayerFromProp(p);
+      else if (p.type === "clock") requestFocusTimer(p);
       return;
     }
 
@@ -607,6 +632,7 @@
       case "smaller": rescale(p, 0.8); break;
       case "larger": rescale(p, 1.25); break;
       case "video": requestPlayerFromProp(p); break;
+      case "timer": requestFocusTimer(p); break;
       case "delete":
         removeProp(p.id);
         break;
@@ -640,10 +666,39 @@
       select(p.id);
       if (NOTE_PROP_IDS.has(p.type)) requestNoteFromProp(p.type);
       else if (p.type === "monitor") requestPlayerFromProp(p);
+      else if (p.type === "clock") requestFocusTimer(p);
     } else {
       return;
     }
     event.preventDefault();
+  });
+
+  document.addEventListener("morningnote:read-props", (event) => {
+    if (event.detail) event.detail.props = props.map((prop) => ({ ...prop }));
+  });
+
+  document.addEventListener("morningnote:replace-props", (event) => {
+    const detail = event.detail ?? {};
+    if (!Array.isArray(detail.props) || !detail.props.every(isValid)) {
+      detail.success = false;
+      return;
+    }
+
+    setDockOpen(false);
+    props = detail.props.map((prop) => ({
+      ...prop,
+      s: clamp(prop.s, minScale(), MAX_SCALE),
+      z: Math.max(1, Math.floor(prop.z)),
+      flip: prop.flip === true,
+      videoUrl: typeof prop.videoUrl === "string" ? prop.videoUrl : "",
+      videoId: isYouTubeVideoId(prop.videoId) ? prop.videoId : getSavedVideoId(prop.videoUrl),
+    }));
+    topZ = props.reduce((highest, prop) => Math.max(highest, prop.z), 0);
+    props.forEach(clampProp);
+    selectedId = null;
+    renderProps();
+    detail.props = props.map((prop) => ({ ...prop }));
+    detail.success = save();
   });
 
   document.addEventListener("morningnote:update-prop-video", (event) => {

@@ -504,7 +504,7 @@ textarea {
   }
 
   .brand small {
-    display: none;
+    font-size: 9px;
   }
 
   .toolbar-actions {
@@ -803,6 +803,22 @@ main {
 .brand {
   gap: 10px;
   color: #fff;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.brand:focus-visible {
+  border-radius: 999px;
+  outline: 2px solid #fff4d9;
+  outline-offset: 4px;
+}
+
+.brand-copy[hidden] {
+  display: none;
 }
 
 .brand-mark {
@@ -1569,6 +1585,250 @@ body.note-bubbles-visible .note-title-bubble,
   width: min(720px, calc(100vw - 32px));
 }
 
+.focus-timer-dialog {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.workspace-menu-dialog {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.workspace-menu-paper {
+  min-height: 0;
+  max-height: calc(100svh - 32px);
+  gap: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.workspace-menu-paper .note-editor-heading {
+  margin-bottom: 0;
+}
+
+.workspace-brand-toggle {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  border: 1px solid rgb(72 62 44 / 15%);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 27%);
+  cursor: pointer;
+}
+
+.workspace-brand-toggle strong,
+.workspace-brand-toggle small {
+  display: block;
+  font-family: "Prompt", sans-serif;
+}
+
+.workspace-brand-toggle strong {
+  color: #383522;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.workspace-brand-toggle small {
+  margin-top: 3px;
+  color: rgb(62 57 42 / 62%);
+  font-size: 10px;
+}
+
+.workspace-switch {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+}
+
+.workspace-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.workspace-switch-track {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border: 1px solid rgb(72 62 44 / 22%);
+  border-radius: 999px;
+  background: rgb(72 62 44 / 14%);
+  transition: background 140ms ease;
+}
+
+.workspace-switch-track::before {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fffdf6;
+  box-shadow: 0 1px 3px rgb(34 31 25 / 25%);
+  content: "";
+  transition: transform 140ms ease;
+}
+
+.workspace-switch input:checked + .workspace-switch-track {
+  background: #69775e;
+}
+
+.workspace-switch input:checked + .workspace-switch-track::before {
+  transform: translateX(18px);
+}
+
+.workspace-switch input:focus-visible + .workspace-switch-track {
+  outline: 2px solid #51493d;
+  outline-offset: 2px;
+}
+
+.workspace-menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.workspace-menu-section h3 {
+  margin: 0 0 1px;
+  color: rgb(62 57 42 / 58%);
+  font-family: "Prompt", sans-serif;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.workspace-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.workspace-menu-action {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid rgb(72 62 44 / 17%);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 27%);
+  color: #51493d;
+  cursor: pointer;
+  font-family: "Prompt", sans-serif;
+  font-size: 11px;
+  text-align: left;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.workspace-menu-action:hover {
+  border-color: rgb(72 62 44 / 28%);
+  background: rgb(255 255 255 / 52%);
+}
+
+.workspace-menu-action svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.workspace-menu-action.is-danger {
+  color: #8f463c;
+}
+
+.workspace-menu-action:disabled {
+  cursor: progress;
+  opacity: 0.5;
+}
+
+.workspace-menu-action:focus-visible,
+.workspace-confirm-button:focus-visible,
+.workspace-cancel-button:focus-visible {
+  outline: 2px solid #51493d;
+  outline-offset: 2px;
+}
+
+.workspace-menu-danger-section {
+  padding-top: 8px;
+  border-top: 1px solid rgb(72 62 44 / 13%);
+}
+
+.workspace-confirmation {
+  padding: 10px;
+  border: 1px solid rgb(143 70 60 / 20%);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 34%);
+}
+
+.workspace-confirmation p {
+  margin: 0 0 9px;
+  color: #51493d;
+  font-family: "Prompt", sans-serif;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.workspace-confirmation > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.workspace-confirm-button,
+.workspace-cancel-button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid rgb(72 62 44 / 22%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 35%);
+  color: #51493d;
+  cursor: pointer;
+  font-family: "Prompt", sans-serif;
+  font-size: 10px;
+}
+
+.workspace-confirm-button {
+  border-color: #69775e;
+  background: #69775e;
+  color: #fffdf6;
+}
+
+.workspace-confirm-button.is-danger {
+  border-color: #8f463c;
+  background: #8f463c;
+}
+
+.workspace-confirm-button:hover {
+  filter: brightness(1.06);
+}
+
+.workspace-cancel-button:hover {
+  background: rgb(255 255 255 / 70%);
+}
+
+.workspace-menu-status {
+  min-height: 16px;
+  margin: 0;
+  color: rgb(62 57 42 / 68%);
+  font-family: "Prompt", sans-serif;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .note-dialog::backdrop,
 .note-search-dialog::backdrop {
   background: rgb(21 26 41 / 54%);
@@ -1758,6 +2018,53 @@ body.note-bubbles-visible .note-title-bubble,
 
 .video-player-paper {
   min-height: 0;
+}
+
+.focus-timer-paper {
+  min-height: 0;
+  text-align: center;
+}
+
+.focus-timer-paper .note-editor-heading {
+  text-align: left;
+}
+
+.focus-timer-display {
+  display: block;
+  padding: 14px 0 4px;
+  color: #383522;
+  font-family: "Courier New", monospace;
+  font-size: clamp(52px, 13vw, 72px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  line-height: 1;
+}
+
+.focus-timer-message {
+  margin: 10px 0 0;
+  color: rgb(62 57 42 / 78%);
+  font-family: "Prompt", sans-serif;
+  font-size: 13px;
+}
+
+.focus-timer-hint {
+  margin: 5px 0 0;
+  color: rgb(62 57 42 / 55%);
+  font-family: "Prompt", sans-serif;
+  font-size: 10px;
+}
+
+.focus-timer-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.focus-timer-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .video-url-input {
@@ -2157,7 +2464,7 @@ body.note-bubbles-visible .note-title-bubble,
   }
 
   .brand small {
-    display: none;
+    font-size: 9px;
   }
 
   .prop-add-button {
@@ -2230,6 +2537,15 @@ body.note-bubbles-visible .note-title-bubble,
 
   .video-player-paper .video-player-hint {
     margin-top: 4px;
+  }
+
+  .focus-timer-display {
+    padding-top: 8px;
+    font-size: clamp(46px, 16vw, 62px);
+  }
+
+  .focus-timer-actions {
+    margin-top: 14px;
   }
 
   .note-search-panel {

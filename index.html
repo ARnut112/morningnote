@@ -6,28 +6,27 @@
     <meta name="theme-color" content="#34384e" />
     <meta name="description" content="พื้นที่จดโน้ตเล็ก ๆ ที่ขยับ จัดวาง และเก็บไว้ในเบราว์เซอร์ของคุณได้" />
     <title>Morningnote — โน๊ตน่าร๊ากกก</title>
-    <link rel="stylesheet" href="styles.css?v=37" />
+    <link rel="stylesheet" href="styles.css?v=41" />
     <script src="props.js?v=2" defer></script>
-    <script src="app.js?v=12" defer></script>
-    <script src="decor.js?v=19" defer></script>
+    <script src="app.js?v=19" defer></script>
+    <script src="decor.js?v=24" defer></script>
   </head>
   <body>
     <header class="toolbar">
-      <a class="brand" href="." aria-label="Morningnote หน้าหลัก">
+      <button
+        class="brand"
+        id="open-workspace-menu"
+        type="button"
+        aria-label="เปิดเมนูโต๊ะทำงาน"
+        aria-haspopup="dialog"
+        aria-controls="workspace-menu-dialog"
+        aria-expanded="false"
+      >
         <span class="brand-mark" aria-hidden="true">✳</span>
-        <span><strong>Morningnote</strong><small>วันนี้มีอะไรที่ต้องทำ จดไว้เลย</small></span>
-      </a>
-      <button class="toolbar-icon-button search-notes-button" id="search-notes" type="button" aria-label="ค้นหาโน้ต" title="ค้นหาโน้ต">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="10.8" cy="10.8" r="6.3" />
-          <path d="m15.4 15.4 5 5" />
-        </svg>
-      </button>
-      <button class="toolbar-icon-button capture-button" id="capture-workspace" type="button" aria-label="บันทึกภาพโต๊ะทำงาน" title="บันทึกภาพโต๊ะทำงาน">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 7.5h3l1.4-2h7.2l1.4 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z" />
-          <circle cx="12" cy="13" r="3.5" />
-        </svg>
+        <span class="brand-copy" id="brand-copy">
+          <strong>Morningnote</strong>
+          <small>วันนี้มีอะไรที่ต้องทำ จดไว้เลย</small>
+        </span>
       </button>
     </header>
 
@@ -113,6 +112,111 @@
       </section>
     </main>
 
+    <dialog
+      class="note-dialog workspace-menu-dialog"
+      id="workspace-menu-dialog"
+      aria-labelledby="workspace-menu-title"
+    >
+      <section class="note-editor">
+        <div class="note-editor-paper workspace-menu-paper">
+          <div class="note-editor-heading">
+            <span class="note-editor-pin" aria-hidden="true"></span>
+            <div>
+              <p class="note-editor-eyebrow">YOUR LITTLE WORKSPACE</p>
+              <h2 id="workspace-menu-title">เมนูโต๊ะทำงาน</h2>
+            </div>
+            <button
+              class="note-editor-close"
+              id="close-workspace-menu"
+              type="button"
+              aria-label="ปิดเมนู"
+            >×</button>
+          </div>
+
+          <label class="workspace-brand-toggle" for="show-brand-copy">
+            <span>
+              <strong>แสดงชื่อและคำโปรย</strong>
+              <small>Morningnote · วันนี้มีอะไรที่ต้องทำ จดไว้เลย</small>
+            </span>
+            <span class="workspace-switch">
+              <input id="show-brand-copy" type="checkbox" aria-label="แสดงชื่อ Morningnote และคำโปรย" />
+              <span class="workspace-switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <section class="workspace-menu-section" aria-label="ทางลัด">
+            <h3>ทางลัด</h3>
+            <div class="workspace-menu-grid">
+              <button class="workspace-menu-action" id="search-notes" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="10.8" cy="10.8" r="6.3" />
+                  <path d="m15.4 15.4 5 5" />
+                </svg>
+                <span>ค้นหาโน้ต</span>
+              </button>
+              <button class="workspace-menu-action" id="capture-workspace" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 7.5h3l1.4-2h7.2l1.4 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z" />
+                  <circle cx="12" cy="13" r="3.5" />
+                </svg>
+                <span>ถ่ายภาพโต๊ะ</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="workspace-menu-section" aria-label="สำรองข้อมูล">
+            <h3>สำรองโน้ตและพร็อพ</h3>
+            <button class="workspace-menu-action" id="download-workspace-backup" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" />
+              </svg>
+              <span>ดาวน์โหลดข้อมูลสำรอง</span>
+            </button>
+            <button class="workspace-menu-action" id="choose-workspace-backup" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 16V4m0 0L8 8m4-4 4 4M5 17v3h14v-3" />
+              </svg>
+              <span>กู้คืนจากไฟล์สำรอง</span>
+            </button>
+            <input id="workspace-backup-file" type="file" accept=".json,application/json" hidden />
+            <div class="workspace-confirmation" id="restore-confirmation" hidden>
+              <p id="restore-confirmation-message"></p>
+              <div>
+                <button class="workspace-confirm-button" id="confirm-workspace-restore" type="button">
+                  แทนที่ข้อมูลเดิม
+                </button>
+                <button class="workspace-cancel-button" id="cancel-workspace-restore" type="button">
+                  ยกเลิก
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="workspace-menu-section workspace-menu-danger-section" aria-label="ล้างโต๊ะทำงาน">
+            <button class="workspace-menu-action is-danger" id="clear-workspace" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6" />
+              </svg>
+              <span>ล้างโน้ตและพร็อพทั้งหมด</span>
+            </button>
+            <div class="workspace-confirmation" id="clear-confirmation" hidden>
+              <p>ลบทุกโน้ตและพร็อพบนโต๊ะใช่ไหม? การตั้งค่าและตัวจับเวลาจะยังอยู่</p>
+              <div>
+                <button class="workspace-confirm-button is-danger" id="confirm-clear-workspace" type="button">
+                  ยืนยันล้างโต๊ะ
+                </button>
+                <button class="workspace-cancel-button" id="cancel-clear-workspace" type="button">
+                  ยกเลิก
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <p class="workspace-menu-status" id="workspace-menu-status" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+    </dialog>
+
     <dialog class="note-dialog" id="note-dialog" aria-labelledby="note-dialog-title">
       <section class="note-editor" id="note-editor">
         <div class="note-editor-paper">
@@ -172,6 +276,51 @@
               <button class="note-save-button" type="submit">เล่นบนจอ</button>
             </div>
           </form>
+        </div>
+      </section>
+    </dialog>
+
+    <dialog
+      class="note-dialog focus-timer-dialog"
+      id="focus-timer-dialog"
+      aria-labelledby="focus-timer-title"
+      aria-describedby="focus-timer-message"
+    >
+      <section class="note-editor">
+        <div class="note-editor-paper focus-timer-paper">
+          <div class="note-editor-heading">
+            <span class="note-editor-pin" aria-hidden="true"></span>
+            <div>
+              <p class="note-editor-eyebrow">A LITTLE FOCUS SESSION</p>
+              <h2 id="focus-timer-title">โหมดโฟกัส</h2>
+            </div>
+            <button
+              class="note-editor-close"
+              id="close-focus-timer"
+              type="button"
+              aria-label="ปิดตัวจับเวลา"
+            >×</button>
+          </div>
+          <output
+            class="focus-timer-display"
+            id="focus-timer-display"
+            aria-label="เวลาที่เหลือ"
+            aria-live="off"
+          >
+            25:00
+          </output>
+          <p class="focus-timer-message" id="focus-timer-message" aria-live="polite">
+            ตั้งใจทำงาน 25 นาที แล้วพักสายตาสักหน่อย
+          </p>
+          <p class="focus-timer-hint">เวลาจะเดินต่อแม้ปิดหน้าต่างนี้</p>
+          <div class="focus-timer-actions">
+            <button class="note-cancel-button" id="reset-focus-timer" type="button" disabled>
+              เริ่มใหม่
+            </button>
+            <button class="note-save-button" id="toggle-focus-timer" type="button">
+              เริ่มโฟกัส
+            </button>
+          </div>
         </div>
       </section>
     </dialog>
