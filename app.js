@@ -270,7 +270,7 @@ function applySceneMode(mode) {
 function initializeSceneMode() {
   try {
     const savedMode = localStorage.getItem(SCENE_MODE_STORAGE_KEY);
-    applySceneMode(["sunset", "night", "rainy"].includes(savedMode) ? savedMode : "sunset");
+    applySceneMode(["sunset", "night", "rainy", "zombie"].includes(savedMode) ? savedMode : "sunset");
   } catch (error) {
     console.error("Could not load scene mode preference.", error);
     applySceneMode("sunset");
@@ -278,7 +278,7 @@ function initializeSceneMode() {
 }
 
 function setSceneMode(mode) {
-  if (mode !== "sunset" && mode !== "night" && mode !== "rainy") return;
+  if (mode !== "sunset" && mode !== "night" && mode !== "rainy" && mode !== "zombie") return;
   applySceneMode(mode);
 
   try {
@@ -288,7 +288,9 @@ function setSceneMode(mode) {
         ? "เปลี่ยนเป็นบรรยากาศกลางคืนแล้ว"
         : mode === "rainy"
           ? "เปลี่ยนเป็นบรรยากาศฝนตกแล้ว"
-          : "เปลี่ยนเป็นบรรยากาศช่วงเย็นแล้ว",
+          : mode === "zombie"
+            ? "เปลี่ยนเป็นบรรยากาศคืนซอมบี้แล้ว"
+            : "เปลี่ยนเป็นบรรยากาศช่วงเย็นแล้ว",
     );
   } catch (error) {
     console.error("Could not save scene mode preference.", error);

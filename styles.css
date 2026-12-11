@@ -640,7 +640,13 @@ body[data-scene="night"] .board {
 body[data-scene="rainy"] .board {
   background-color: #202b3b;
   background-image: url("./assets/night-background-rainy 1.png");
-  animation: rainy-background-frames 3.6s steps(1, end) infinite;
+  animation: rainy-background-frames 1.8s steps(1, end) infinite;
+}
+
+body[data-scene="zombie"] .board {
+  background-color: #1c1a21;
+  background-image: url("./assets/night-background-Zobie 1.jpeg");
+  animation: zombie-walk-frames 2.8s steps(1, end) infinite;
 }
 
 @keyframes night-background-frames {
@@ -698,6 +704,41 @@ body[data-scene="rainy"] .board {
 
   83.333% {
     background-image: url("./assets/night-background-rainy 6.jpeg");
+  }
+}
+
+@keyframes zombie-walk-frames {
+  0%,
+  100% {
+    background-image: url("./assets/night-background-Zobie 1.jpeg");
+  }
+
+  12.5% {
+    background-image: url("./assets/night-background-Zobie 2.jpeg");
+  }
+
+  25% {
+    background-image: url("./assets/night-background-Zobie 3.jpeg");
+  }
+
+  37.5% {
+    background-image: url("./assets/night-background-Zobie 4.jpeg");
+  }
+
+  50% {
+    background-image: url("./assets/night-background-Zobie 5.jpeg");
+  }
+
+  62.5% {
+    background-image: url("./assets/night-background-Zobie 4.jpeg");
+  }
+
+  75% {
+    background-image: url("./assets/night-background-Zobie 3.jpeg");
+  }
+
+  87.5% {
+    background-image: url("./assets/night-background-Zobie 2.jpeg");
   }
 }
 
@@ -2542,7 +2583,17 @@ body.note-bubbles-visible .note-title-bubble,
 
   body[data-scene="rainy"] .scene-art {
     background-image: url("./assets/night-background-rainy 1.png");
-    animation: rainy-background-frames 3.6s steps(1, end) infinite;
+    animation: rainy-background-frames 1.8s steps(1, end) infinite;
+  }
+
+  body[data-scene="zombie"] .scene-backdrop {
+    background-image: url("./assets/night-background-Zobie 1.jpeg");
+    filter: blur(10px) brightness(.62);
+  }
+
+  body[data-scene="zombie"] .scene-art {
+    background-image: url("./assets/night-background-Zobie 1.jpeg");
+    animation: zombie-walk-frames 2.8s steps(1, end) infinite;
   }
 
   .scene-prop-rails {
@@ -3084,5 +3135,11 @@ body.note-bubbles-visible .note-title-bubble,
   body[data-scene="rainy"] .scene-art {
     animation: none;
     background-image: url("./assets/night-background-rainy 1.png");
+  }
+
+  body[data-scene="zombie"] .board,
+  body[data-scene="zombie"] .scene-art {
+    animation: none;
+    background-image: url("./assets/night-background-Zobie 1.jpeg");
   }
 }
