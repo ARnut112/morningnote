@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#34384e" />
     <meta name="description" content="พื้นที่จดโน้ตเล็ก ๆ ที่ขยับ จัดวาง และเก็บไว้ในเบราว์เซอร์ของคุณได้" />
     <title>Morningnote — โน๊ตน่าร๊ากกก</title>
-    <link rel="stylesheet" href="styles.css?v=28" />
+    <link rel="stylesheet" href="styles.css?v=31" />
     <script src="props.js?v=2" defer></script>
-    <script src="app.js?v=3" defer></script>
-    <script src="decor.js?v=12" defer></script>
+    <script src="app.js?v=6" defer></script>
+    <script src="decor.js?v=13" defer></script>
   </head>
   <body>
     <header class="toolbar">
@@ -17,7 +17,13 @@
         <span class="brand-mark" aria-hidden="true">✳</span>
         <span><strong>Morningnote</strong><small>วันนี้มีอะไรที่ต้องทำ จดไว้เลย</small></span>
       </a>
-      <button class="capture-button" id="capture-workspace" type="button" aria-label="บันทึกภาพโต๊ะทำงาน" title="บันทึกภาพโต๊ะทำงาน">
+      <button class="toolbar-icon-button search-notes-button" id="search-notes" type="button" aria-label="ค้นหาโน้ต" title="ค้นหาโน้ต">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10.8" cy="10.8" r="6.3" />
+          <path d="m15.4 15.4 5 5" />
+        </svg>
+      </button>
+      <button class="toolbar-icon-button capture-button" id="capture-workspace" type="button" aria-label="บันทึกภาพโต๊ะทำงาน" title="บันทึกภาพโต๊ะทำงาน">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 7.5h3l1.4-2h7.2l1.4 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z" />
           <circle cx="12" cy="13" r="3.5" />
@@ -135,6 +141,22 @@
             </div>
           </div>
         </div>
+      </section>
+    </dialog>
+
+    <dialog class="note-search-dialog" id="note-search-dialog" aria-labelledby="note-search-title">
+      <section class="note-search-panel">
+        <div class="note-search-heading">
+          <div>
+            <p class="note-search-eyebrow">FIND A NOTE</p>
+            <h2 id="note-search-title">ค้นหาโน้ต</h2>
+          </div>
+          <button class="note-search-close" id="close-note-search" type="button" aria-label="ปิดหน้าค้นหา">×</button>
+        </div>
+        <label class="note-search-label" for="note-search-input">ค้นหาจากหัวข้อหรือรายละเอียด</label>
+        <input id="note-search-input" type="search" autocomplete="off" placeholder="พิมพ์คำที่ต้องการค้นหา..." />
+        <p class="note-search-hint" id="note-search-hint" aria-live="polite"></p>
+        <div class="note-search-results" id="note-search-results" role="list"></div>
       </section>
     </dialog>
 

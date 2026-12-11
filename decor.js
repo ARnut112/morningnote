@@ -430,10 +430,22 @@
   }
 
   function removeProp(id) {
+    const removedProp = find(id);
+    if (!removedProp) return;
+    const snapshot = { ...removedProp };
     props = props.filter((p) => p.id !== id);
     elementFor(id)?.remove();
     if (selectedId === id) selectedId = null;
-    save();
+    if (save()) showStatus("ไม่ชอบหย๋ออ เอาออกทะมาย", () => restoreProp(snapshot));
+  }
+
+  function restoreProp(prop) {
+    if (props.some((item) => item.id === prop.id)) return;
+    const restoredProp = { ...prop, z: ++topZ };
+    props.push(restoredProp);
+    layer.append(createElement(restoredProp));
+    select(restoredProp.id);
+    if (save()) showStatus("กู้คืนพร็อพแล้ว");
   }
 
   function rescale(p, factor) {
@@ -485,7 +497,6 @@
 
       if (e.type !== "pointercancel" && isUnderDesk(e.clientX, e.clientY)) {
         removeProp(p.id);
-        showStatus("ไม่ชอบหย๋ออ เอาออกทะมาย");
         onFinish?.();
         return;
       }
@@ -533,7 +544,6 @@
       case "larger": rescale(p, 1.25); break;
       case "delete":
         removeProp(p.id);
-        showStatus("ไม่ชอบหย๋ออ เอาออกทะมาย");
         break;
     }
   });
@@ -555,7 +565,6 @@
       save();
     } else if (event.key === "Delete" || event.key === "Backspace") {
       removeProp(p.id);
-      showStatus("ไม่ชอบหย๋ออ เอาออกทะมาย");
     } else if (event.key === "+" || event.key === "=") {
       rescale(p, 1.25);
     } else if (event.key === "-") {

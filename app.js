@@ -26,6 +26,11 @@ const statusMessage = document.querySelector("#status-message");
 const noteCount = document.querySelector("#note-count");
 const emptyState = document.querySelector("#empty-state");
 const noteDialog = document.querySelector("#note-dialog");
+const noteSearchButton = document.querySelector("#search-notes");
+const noteSearchDialog = document.querySelector("#note-search-dialog");
+const noteSearchInput = document.querySelector("#note-search-input");
+const noteSearchHint = document.querySelector("#note-search-hint");
+const noteSearchResults = document.querySelector("#note-search-results");
 const noteEditorTitle = document.querySelector("#note-editor-title");
 const noteEditorText = document.querySelector("#note-editor-text");
 const noteEditorPaper = document.querySelector(".note-editor-paper");
@@ -98,13 +103,15 @@ function loadNotes() {
 function saveNotes() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+    return true;
   } catch (error) {
     console.error("Could not save notes.", error);
     showStatus("บันทึกโน้ตไม่สำเร็จ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์");
+    return false;
   }
 }
 
-function showStatus(message) {
+function showStatus(message, undoAction = null) {
   window.clearTimeout(statusTimer);
   if (statusTarget) {
     statusTarget.textContent = "";
@@ -114,9 +121,25 @@ function showStatus(message) {
   const catBubble = document.querySelector(
     '.prop[data-type="lucky-cat"] .prop-notification-bubble',
   );
-  statusTarget = catBubble ?? statusMessage;
+  statusTarget = undoAction ? statusMessage : catBubble ?? statusMessage;
   statusTarget.textContent = message;
   if (statusTarget !== statusMessage) statusTarget.classList.add("is-visible");
+
+  if (undoAction) {
+    const undoButton = document.createElement("button");
+    undoButton.type = "button";
+    undoButton.className = "status-undo-button";
+    undoButton.textContent = "เลิกทำ";
+    undoButton.setAttribute("aria-label", "เลิกทำรายการล่าสุด");
+    undoButton.addEventListener("click", () => {
+      window.clearTimeout(statusTimer);
+      statusTarget.textContent = "";
+      statusTarget = null;
+      statusTimer = null;
+      undoAction();
+    });
+    statusTarget.append(" ", undoButton);
+  }
 
   const target = statusTarget;
   const timer = window.setTimeout(() => {
@@ -124,7 +147,7 @@ function showStatus(message) {
     target.textContent = "";
     target.classList.remove("is-visible");
     if (statusTarget === target) statusTarget = null;
-  }, 3500);
+  }, undoAction ? 7000 : 3500);
   statusTimer = timer;
 }
 
@@ -161,6 +184,74 @@ function getNoteTitle(note) {
   if (title) return title;
   const firstLine = note.content.trim().split(/\r?\n/, 1)[0].trim();
   return firstLine || "ไม่มีหัวข้อ";
+}
+
+function renderNoteSearchResults() {
+  const query = noteSearchInput.value.trim().toLocaleLowerCase();
+  noteSearchResults.replaceChildren();
+
+  if (!query) {
+    noteSearchHint.textContent = notes.length
+      ? "พิมพ์คำค้นเพื่อค้นจากหัวข้อหรือรายละเอียด"
+      : "ยังไม่มีโน้ตให้ค้นหา";
+    return;
+  }
+
+  const matches = notes.filter((note) =>
+    `${note.title}\n${note.content}`.toLocaleLowerCase().includes(query),
+  );
+  noteSearchHint.textContent = matches.length
+    ? `พบ ${matches.length} รายการ`
+    : "ไม่พบโน้ตที่ตรงกับคำค้น";
+
+  noteSearchResults.replaceChildren(
+    ...matches.map((note) => {
+      const item = document.createElement("div");
+      item.className = "note-search-result";
+      item.setAttribute("role", "listitem");
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "note-search-result-button";
+      button.dataset.noteId = note.id;
+
+      const title = document.createElement("strong");
+      title.textContent = getNoteTitle(note);
+      const excerpt = document.createElement("span");
+      const content = note.content.trim().replace(/\s+/g, " ");
+      const contentMatch = content.toLocaleLowerCase().indexOf(query);
+      const excerptStart = contentMatch > 40 ? contentMatch - 40 : 0;
+      const excerptEnd = Math.min(content.length, excerptStart + 110);
+      excerpt.textContent = content
+        ? `${excerptStart > 0 ? "…" : ""}${content.slice(excerptStart, excerptEnd)}${excerptEnd < content.length ? "…" : ""}`
+        : "เปิดโน้ตนี้เพื่อดูรายละเอียด";
+
+      button.append(title, excerpt);
+      item.append(button);
+      return item;
+    }),
+  );
+}
+
+function openNoteSearch() {
+  noteSearchInput.value = "";
+  renderNoteSearchResults();
+  noteSearchDialog.showModal();
+  noteSearchInput.focus();
+}
+
+function focusSearchResult(note) {
+  const element = notesContainer.querySelector(`[data-note-id="${CSS.escape(note.id)}"]`);
+  if (!element) return;
+
+  note.zIndex = ++topZIndex;
+  element.style.zIndex = String(note.zIndex);
+  saveNotes();
+  element.classList.remove("is-search-highlighted");
+  void element.offsetWidth;
+  element.classList.add("is-search-highlighted");
+  window.setTimeout(() => element.classList.remove("is-search-highlighted"), 1_800);
+  element.querySelector(".note-open-button")?.focus({ preventScroll: true });
 }
 
 function createNoteElement(note) {
@@ -242,7 +333,6 @@ function startDragging(event, note, element, grip) {
 
     if (upEvent.type !== "pointercancel" && isUnderDesk(upEvent.clientX, upEvent.clientY)) {
       deleteNote(note.id);
-      showStatus("จบไปแล้วอีก 1 งาน เก่งมาก");
       return;
     }
 
@@ -269,13 +359,26 @@ function isUnderDesk(clientX, clientY) {
 }
 
 function deleteNote(noteId) {
+  const deletedNote = notes.find((note) => note.id === noteId);
+  if (!deletedNote) return;
+
   notes = notes.filter((note) => note.id !== noteId);
-  saveNotes();
   renderNotes();
-  normalizeNotePositions();
+  normalizeNotePositions(false);
+  if (saveNotes()) {
+    const snapshot = { ...deletedNote };
+    showStatus("จบไปแล้วอีก 1 งาน เก่งมาก", () => restoreNote(snapshot));
+  }
 }
 
-function normalizeNotePositions() {
+function restoreNote(note) {
+  if (notes.some((item) => item.id === note.id)) return;
+  notes.push({ ...note, zIndex: ++topZIndex });
+  renderNotes();
+  if (normalizeNotePositions()) showStatus("กู้คืนโน้ตแล้ว");
+}
+
+function normalizeNotePositions(persist = true) {
   notes.forEach((note) => {
     const element = notesContainer.querySelector(`[data-note-id="${CSS.escape(note.id)}"]`);
     if (element) {
@@ -284,7 +387,7 @@ function normalizeNotePositions() {
       element.style.top = `${note.y}px`;
     }
   });
-  saveNotes();
+  return persist ? saveNotes() : true;
 }
 
 function updateNoteStyle(styleId) {
@@ -398,6 +501,26 @@ noteDialog.addEventListener("click", (event) => {
   if (event.target === noteDialog) closeNoteEditor(false);
 });
 window.addEventListener("resize", normalizeNotePositions);
+
+noteSearchButton.addEventListener("click", openNoteSearch);
+document.querySelector("#close-note-search").addEventListener("click", () => noteSearchDialog.close());
+noteSearchInput.addEventListener("input", renderNoteSearchResults);
+noteSearchResults.addEventListener("click", (event) => {
+  const button = event.target.closest(".note-search-result-button");
+  if (!button) return;
+  const note = notes.find((item) => item.id === button.dataset.noteId);
+  if (!note) return;
+  noteSearchDialog.close();
+  focusSearchResult(note);
+});
+noteSearchDialog.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  noteSearchDialog.close();
+});
+noteSearchDialog.addEventListener("click", (event) => {
+  if (event.target === noteSearchDialog) noteSearchDialog.close();
+});
 
 function cycleNoteTitleBubbles() {
   document.body.classList.add("note-bubbles-visible");
