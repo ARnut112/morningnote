@@ -2,9 +2,8 @@
 // ใช้ตัวแปรจาก app.js: showStatus, isUnderDesk
 (() => {
   const STORAGE = "morningnote.props.v1";
-  const MIN_SCALE = 0.3;
-  const MOBILE_MIN_SCALE = 0.12;
-  const MAX_SCALE = 1.6;
+  const MIN_SCALE = 0.05;
+  const MAX_SCALE = 5;
   const MIN_VISIBLE = 24;
   const DRAG_START = 6;
   const CAT_MOOD_MIN_INTERVAL = 25_000;
@@ -148,7 +147,7 @@
   const captureButton = document.querySelector("#capture-workspace");
   const closeBtn = document.querySelector("#dock-close");
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
-  const minScale = () => compactWorkspace.matches ? MOBILE_MIN_SCALE : MIN_SCALE;
+  const minScale = () => MIN_SCALE;
   let focusTimerDisplay = null;
   let clockDisplayTimeout = 0;
   let calendarRefreshTimeout = 0;
