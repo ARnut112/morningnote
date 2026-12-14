@@ -13,7 +13,23 @@
   const CAT_MOOD_MAX_DURATION = 5_000;
   const CAT_REMINDER_DURATION = 60_000;
   const NOTE_PROP_IDS = new Set(["sticky-yellow", "paper-note", "sticky-smile", "sticky-heart"]);
-  const SYSTEM_PROP_IDS = new Set(["clock"]);
+  const SYSTEM_PROP_IDS = new Set(["clock", "calendar", "photo-frame"]);
+  const THAI_MONTHS_SHORT = [
+    "ม.ค.",
+    "ก.พ.",
+    "มี.ค.",
+    "เม.ย.",
+    "พ.ค.",
+    "มิ.ย.",
+    "ก.ค.",
+    "ส.ค.",
+    "ก.ย.",
+    "ต.ค.",
+    "พ.ย.",
+    "ธ.ค.",
+  ];
+  const THAI_WEEKDAYS_SHORT = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+  const MAX_PHOTO_DATA_URL_LENGTH = 500_000;
   const CAT_MOODS = [
     { text: "เมี๊ยว~~", isHeart: false },
     { text: "💖", isHeart: true },
@@ -27,8 +43,15 @@
   ];
   const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
   const isYouTubeVideoId = (value) => typeof value === "string" && /^[\w-]{11}$/.test(value);
-  const propImageSource = (id) =>
-    `${PROP_ASSET_PATH}/${id}.png${id === "monitor" ? "?v=2" : ""}`;
+  const isValidPhotoDataUrl = (value) =>
+    typeof value === "string" &&
+    value.length <= MAX_PHOTO_DATA_URL_LENGTH &&
+    /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(value);
+  const propImageSource = (id) => {
+    const definition = PROP_CATALOG.find((item) => item.id === id);
+    const assetId = definition?.asset ?? id;
+    return `${PROP_ASSET_PATH}/${assetId}.png${id === "monitor" ? "?v=2" : ""}`;
+  };
 
   function getSavedVideoId(videoUrl) {
     if (typeof videoUrl !== "string") return "";
@@ -128,11 +151,46 @@
   const minScale = () => compactWorkspace.matches ? MOBILE_MIN_SCALE : MIN_SCALE;
   let focusTimerDisplay = null;
   let clockDisplayTimeout = 0;
+  let calendarRefreshTimeout = 0;
+  let calendarTodayEvent = { hasTodayEvent: false, todayText: "" };
 
   function formatClockTime(date) {
     const hours = String(date.getHours()).padStart(2, "0");
     const minutes = String(date.getMinutes()).padStart(2, "0");
     return `${hours}:${minutes}`;
+  }
+
+  function renderCalendarDisplay(prop, now = new Date()) {
+    const display = prop.querySelector(".prop-calendar-display");
+    if (!display) return;
+    const monthText = THAI_MONTHS_SHORT[now.getMonth()];
+    const dayText = String(now.getDate());
+    const weekdayText = THAI_WEEKDAYS_SHORT[now.getDay()];
+
+    display.querySelector(".prop-calendar-month").textContent = monthText;
+    display.querySelector(".prop-calendar-day").textContent = dayText;
+    display.querySelector(".prop-calendar-weekday").textContent = weekdayText;
+    display.querySelector(".prop-calendar-dot").hidden = !calendarTodayEvent.hasTodayEvent;
+
+    const name = catalog.get(prop.dataset.type).name;
+    const eventSuffix = calendarTodayEvent.todayText
+      ? ` — นัดหมายวันนี้: ${calendarTodayEvent.todayText}`
+      : "";
+    prop.setAttribute(
+      "aria-label",
+      `${name} — วัน${weekdayText} ${dayText} ${monthText}${eventSuffix} คลิกเพื่อเปิดปฏิทิน ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
+    );
+  }
+
+  function updateCalendarDisplays() {
+    const now = new Date();
+    layer.querySelectorAll(".prop[data-type='calendar']").forEach((prop) => {
+      renderCalendarDisplay(prop, now);
+    });
+
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+    window.clearTimeout(calendarRefreshTimeout);
+    calendarRefreshTimeout = window.setTimeout(updateCalendarDisplays, Math.max(1000, nextMidnight - now));
   }
 
   function updateClockDisplays() {
@@ -182,10 +240,40 @@
     );
   }
 
+  function requestCalendarFromProp(prop) {
+    document.dispatchEvent(
+      new CustomEvent("morningnote:open-calendar", {
+        detail: { propId: prop.id },
+      }),
+    );
+  }
+
+  function requestPhotoFrameFromProp(prop) {
+    document.dispatchEvent(
+      new CustomEvent("morningnote:open-photo-frame", {
+        detail: {
+          propId: prop.id,
+          photoDataUrl: prop.photoDataUrl ?? "",
+          photoPixelate: prop.photoPixelate !== false,
+          photoCaption: prop.photoCaption ?? "",
+        },
+      }),
+    );
+  }
+
   document.addEventListener("morningnote:focus-timer-display", (event) => {
     const { display } = event.detail ?? {};
     focusTimerDisplay = typeof display === "string" ? display : null;
     updateClockDisplays();
+  });
+
+  document.addEventListener("morningnote:calendar-events-updated", (event) => {
+    const { hasTodayEvent, todayText } = event.detail ?? {};
+    calendarTodayEvent = {
+      hasTodayEvent: Boolean(hasTodayEvent),
+      todayText: typeof todayText === "string" ? todayText : "",
+    };
+    updateCalendarDisplays();
   });
 
   function getCatReminderMessage(now) {
@@ -285,6 +373,9 @@
       return parsed.filter(isValid).map((p) => {
         const videoUrl = typeof p.videoUrl === "string" ? p.videoUrl : "";
         const videoId = isYouTubeVideoId(p.videoId) ? p.videoId : getSavedVideoId(videoUrl);
+        const isPhotoFrame = p.type === "photo-frame";
+        const photoDataUrl =
+          isPhotoFrame && isValidPhotoDataUrl(p.photoDataUrl) ? p.photoDataUrl : "";
         return {
           id: p.id,
           type: p.type,
@@ -295,6 +386,10 @@
           flip: p.flip === true,
           videoUrl,
           videoId,
+          photoDataUrl,
+          photoPixelate: isPhotoFrame ? p.photoPixelate !== false : true,
+          photoCaption:
+            isPhotoFrame && typeof p.photoCaption === "string" ? p.photoCaption.slice(0, 40) : "",
         };
       });
     } catch (error) {
@@ -367,6 +462,12 @@
       clockDisplay.style.padding = `${4 * p.s}px ${7 * p.s}px`;
       clockDisplay.style.borderWidth = `${Math.max(1, 2 * p.s)}px`;
     }
+    const calendarDisplay = el.querySelector(".prop-calendar-display");
+    if (calendarDisplay) {
+      calendarDisplay.querySelector(".prop-calendar-month").style.fontSize = `${Math.max(6, 12 * p.s)}px`;
+      calendarDisplay.querySelector(".prop-calendar-day").style.fontSize = `${Math.max(10, 30 * p.s)}px`;
+      calendarDisplay.querySelector(".prop-calendar-weekday").style.fontSize = `${Math.max(6, 10 * p.s)}px`;
+    }
   }
 
   function elementFor(id) {
@@ -398,6 +499,42 @@
     iframe.referrerPolicy = "strict-origin-when-cross-origin";
     iframe.allowFullscreen = true;
     screen.replaceChildren(iframe);
+  }
+
+  function renderPhotoFrameOverlay(prop, el) {
+    if (prop.type !== "photo-frame") return;
+    const def = catalog.get(prop.type);
+    const dataUrl = isValidPhotoDataUrl(prop.photoDataUrl) ? prop.photoDataUrl : "";
+    let screen = el.querySelector(".prop-photo-screen");
+
+    if (!dataUrl) {
+      screen?.remove();
+      el.setAttribute(
+        "aria-label",
+        `${def.name} — คลิกหรือกด Enter เพื่อเปลี่ยนรูปภาพ ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
+      );
+      return;
+    }
+
+    if (!screen) {
+      screen = document.createElement("div");
+      screen.className = "prop-photo-screen";
+      screen.setAttribute("aria-hidden", "true");
+      el.insertBefore(screen, el.querySelector(".prop-tools"));
+    }
+
+    screen.classList.toggle("is-smooth", prop.photoPixelate === false);
+    const photoImg = new Image();
+    photoImg.src = dataUrl;
+    photoImg.alt = "";
+    photoImg.draggable = false;
+    screen.replaceChildren(photoImg);
+
+    const captionSuffix = prop.photoCaption ? ` (${prop.photoCaption})` : "";
+    el.setAttribute(
+      "aria-label",
+      `${def.name}${captionSuffix} — คลิกหรือกด Enter เพื่อแก้ไขรูปภาพ ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
+    );
   }
 
   function createElement(p) {
@@ -438,6 +575,12 @@
       (def.id === "clock"
         ? '<button type="button" data-action="timer" title="ตัวจับเวลาโฟกัส 25 นาที" aria-label="เปิดตัวจับเวลาโฟกัส">⏱</button>'
         : "") +
+      (def.id === "calendar"
+        ? '<button type="button" data-action="calendar" title="เปิดปฏิทินและวันสำคัญ" aria-label="เปิดปฏิทิน">📅</button>'
+        : "") +
+      (def.id === "photo-frame"
+        ? '<button type="button" data-action="photo" title="เปลี่ยนรูปในกรอบรูป" aria-label="เปลี่ยนรูปในกรอบรูป">🖼</button>'
+        : "") +
       '<button type="button" data-action="flip" title="พลิกซ้าย-ขวา" aria-label="พลิกซ้าย-ขวา">⇋</button>' +
       '<button type="button" data-action="smaller" title="ย่อ" aria-label="ย่อ">−</button>' +
       '<button type="button" data-action="larger" title="ขยาย" aria-label="ขยาย">+</button>' +
@@ -470,11 +613,30 @@
         `${def.name} — เวลา ${display.textContent} เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
       );
       el.append(img, display, tools);
+    } else if (def.id === "calendar") {
+      const display = document.createElement("div");
+      display.className = "prop-calendar-display";
+      display.setAttribute("aria-hidden", "true");
+
+      const monthEl = document.createElement("span");
+      monthEl.className = "prop-calendar-month";
+      const dayEl = document.createElement("strong");
+      dayEl.className = "prop-calendar-day";
+      const weekdayEl = document.createElement("span");
+      weekdayEl.className = "prop-calendar-weekday";
+      const dotEl = document.createElement("span");
+      dotEl.className = "prop-calendar-dot";
+      dotEl.hidden = true;
+
+      display.append(monthEl, dayEl, weekdayEl, dotEl);
+      el.append(img, display, tools);
+      renderCalendarDisplay(el);
     } else {
       el.append(img, tools);
     }
 
     renderMonitorPlayer(p, el);
+    renderPhotoFrameOverlay(p, el);
     apply(p, el);
     return el;
   }
@@ -504,6 +666,9 @@
       s: def.scale ?? PROP_BASE_SCALE,
       flip: false,
       videoUrl: "",
+      photoDataUrl: "",
+      photoPixelate: true,
+      photoCaption: "",
       z: ++topZ,
     };
     const { w, h } = sizeOf(p);
@@ -638,6 +803,8 @@
       if (NOTE_PROP_IDS.has(p.type)) requestNoteFromProp(p.type);
       else if (p.type === "monitor") requestPlayerFromProp(p);
       else if (p.type === "clock") requestFocusTimer(p);
+      else if (p.type === "calendar") requestCalendarFromProp(p);
+      else if (p.type === "photo-frame") requestPhotoFrameFromProp(p);
       return;
     }
 
@@ -647,6 +814,8 @@
       case "larger": rescale(p, 1.25); break;
       case "video": requestPlayerFromProp(p); break;
       case "timer": requestFocusTimer(p); break;
+      case "calendar": requestCalendarFromProp(p); break;
+      case "photo": requestPhotoFrameFromProp(p); break;
       case "delete":
         removeProp(p.id);
         break;
@@ -681,6 +850,8 @@
       if (NOTE_PROP_IDS.has(p.type)) requestNoteFromProp(p.type);
       else if (p.type === "monitor") requestPlayerFromProp(p);
       else if (p.type === "clock") requestFocusTimer(p);
+      else if (p.type === "calendar") requestCalendarFromProp(p);
+      else if (p.type === "photo-frame") requestPhotoFrameFromProp(p);
     } else {
       return;
     }
@@ -699,20 +870,41 @@
     }
 
     setDockOpen(false);
-    props = detail.props.map((prop) => ({
-      ...prop,
-      s: clamp(prop.s, minScale(), MAX_SCALE),
-      z: Math.max(1, Math.floor(prop.z)),
-      flip: prop.flip === true,
-      videoUrl: typeof prop.videoUrl === "string" ? prop.videoUrl : "",
-      videoId: isYouTubeVideoId(prop.videoId) ? prop.videoId : getSavedVideoId(prop.videoUrl),
-    }));
+    props = detail.props.map((prop) => {
+      const isPhotoFrame = prop.type === "photo-frame";
+      return {
+        ...prop,
+        s: clamp(prop.s, minScale(), MAX_SCALE),
+        z: Math.max(1, Math.floor(prop.z)),
+        flip: prop.flip === true,
+        videoUrl: typeof prop.videoUrl === "string" ? prop.videoUrl : "",
+        videoId: isYouTubeVideoId(prop.videoId) ? prop.videoId : getSavedVideoId(prop.videoUrl),
+        photoDataUrl:
+          isPhotoFrame && isValidPhotoDataUrl(prop.photoDataUrl) ? prop.photoDataUrl : "",
+        photoPixelate: isPhotoFrame ? prop.photoPixelate !== false : true,
+        photoCaption:
+          isPhotoFrame && typeof prop.photoCaption === "string" ? prop.photoCaption.slice(0, 40) : "",
+      };
+    });
     topZ = props.reduce((highest, prop) => Math.max(highest, prop.z), 0);
     props.forEach(clampProp);
     selectedId = null;
     renderProps();
+    updateCalendarDisplays();
     detail.props = props.map((prop) => ({ ...prop }));
     detail.success = save();
+  });
+
+  document.addEventListener("morningnote:update-prop-photo", (event) => {
+    const { propId, photoDataUrl, photoPixelate, photoCaption } = event.detail ?? {};
+    const prop = typeof propId === "string" ? find(propId) : null;
+    if (!prop || prop.type !== "photo-frame") return;
+    prop.photoDataUrl = isValidPhotoDataUrl(photoDataUrl) ? photoDataUrl : "";
+    prop.photoPixelate = photoPixelate !== false;
+    prop.photoCaption = typeof photoCaption === "string" ? photoCaption.slice(0, 40) : "";
+    const element = elementFor(prop.id);
+    if (element) renderPhotoFrameOverlay(prop, element);
+    save();
   });
 
   document.addEventListener("morningnote:update-prop-video", (event) => {
@@ -975,6 +1167,79 @@
     context.fillText(display.textContent, x + rect.width / 2, y + rect.height / 2);
   }
 
+  function drawCalendarDisplay(context, prop, display, boardRect) {
+    const propRect = prop.getBoundingClientRect();
+    const isFlipped = prop.classList.contains("is-flipped");
+    const x = propRect.left - boardRect.left + propRect.width * (isFlipped ? 0.26 : 0.12);
+    const y = propRect.top - boardRect.top + propRect.height * 0.19;
+    const w = propRect.width * 0.62;
+    const h = propRect.height * 0.66;
+    const skewX = Math.tan(((isFlipped ? 4 : -4) * Math.PI) / 180);
+
+    const monthEl = display.querySelector(".prop-calendar-month");
+    const dayEl = display.querySelector(".prop-calendar-day");
+    const weekdayEl = display.querySelector(".prop-calendar-weekday");
+    const dotEl = display.querySelector(".prop-calendar-dot");
+
+    context.save();
+    context.globalCompositeOperation = "multiply";
+    context.globalAlpha = 0.76;
+    context.translate(x + w / 2, y + h / 2);
+    context.transform(1, 0, skewX, 1, 0, 0);
+    context.translate(-w / 2, -h / 2);
+
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    const monthStyle = getComputedStyle(monthEl);
+    context.fillStyle = "#946e59";
+    context.font = `${monthStyle.fontWeight} ${monthStyle.fontSize} ${monthStyle.fontFamily}`;
+    context.fillText(monthEl.textContent, w / 2, h * 0.16);
+
+    const dayStyle = getComputedStyle(dayEl);
+    context.fillStyle = "#544238";
+    context.font = `${dayStyle.fontWeight} ${dayStyle.fontSize} ${dayStyle.fontFamily}`;
+    context.fillText(dayEl.textContent, w / 2, h * 0.52);
+
+    const weekdayStyle = getComputedStyle(weekdayEl);
+    context.fillStyle = "#826e5f";
+    context.font = `${weekdayStyle.fontWeight} ${weekdayStyle.fontSize} ${weekdayStyle.fontFamily}`;
+    context.fillText(weekdayEl.textContent, w / 2, h * 0.8);
+
+    if (dotEl && !dotEl.hidden) {
+      context.fillStyle = "#ad7360";
+      const markSize = Math.max(2, w * 0.09);
+      context.fillRect(w * 0.84 - markSize / 2, h * 0.84 - markSize / 2, markSize, markSize);
+    }
+    context.restore();
+  }
+
+  function drawPhotoFrameImage(context, prop, screen, boardRect) {
+    const photoImg = screen.querySelector("img");
+    if (!photoImg || !photoImg.complete || !photoImg.naturalWidth) return;
+    const propRect = prop.getBoundingClientRect();
+    const isFlipped = prop.classList.contains("is-flipped");
+    const x = propRect.left - boardRect.left + propRect.width * (isFlipped ? 0.25 : 0.11);
+    const y = propRect.top - boardRect.top + propRect.height * 0.09;
+    const w = propRect.width * 0.64;
+    const h = propRect.height * 0.64;
+    const skewX = Math.tan(((isFlipped ? 3.5 : -3.5) * Math.PI) / 180);
+
+    context.save();
+    context.translate(x + w / 2, y + h / 2);
+    context.transform(1, 0, skewX, 1, 0, 0);
+    context.translate(-w / 2, -h / 2);
+    context.beginPath();
+    context.rect(0, 0, w, h);
+    context.clip();
+    context.imageSmoothingEnabled = screen.classList.contains("is-smooth");
+
+    const factor = Math.max(w / photoImg.naturalWidth, h / photoImg.naturalHeight);
+    const drawW = photoImg.naturalWidth * factor;
+    const drawH = photoImg.naturalHeight * factor;
+    context.drawImage(photoImg, (w - drawW) / 2, (h - drawH) / 2, drawW, drawH);
+    context.restore();
+  }
+
   async function createWorkspaceCanvas() {
     const boardRect = scene.getBoundingClientRect();
     const width = Math.round(boardRect.width);
@@ -998,7 +1263,8 @@
     const propsToDraw = [...layer.querySelectorAll(".prop")];
     const overlayImages = [
       ...noteImages,
-      ...propsToDraw.map((prop) => prop.querySelector("img")).filter(Boolean),
+      ...propsToDraw.map((prop) => prop.querySelector(":scope > img")).filter(Boolean),
+      ...propsToDraw.map((prop) => prop.querySelector(".prop-photo-screen img")).filter(Boolean),
     ];
     await Promise.all(overlayImages.map((image) => image.decode()));
 
@@ -1036,10 +1302,14 @@
     propsToDraw
       .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex))
       .forEach((prop) => {
-        const image = prop.querySelector("img");
+        const image = prop.querySelector(":scope > img");
         if (image) drawDomImage(context, image, boardRect, prop.classList.contains("is-flipped"));
         const clockDisplay = prop.querySelector(".prop-clock-display");
         if (clockDisplay) drawClockDisplay(context, clockDisplay, boardRect);
+        const calendarDisplay = prop.querySelector(".prop-calendar-display");
+        if (calendarDisplay) drawCalendarDisplay(context, prop, calendarDisplay, boardRect);
+        const photoScreen = prop.querySelector(".prop-photo-screen");
+        if (photoScreen) drawPhotoFrameImage(context, prop, photoScreen, boardRect);
       });
     noteImages.forEach((image) => drawDomImage(context, image, boardRect));
 
@@ -1092,4 +1362,6 @@
   renderItems();
   renderProps();
   updateClockDisplays();
+  updateCalendarDisplays();
+  document.dispatchEvent(new CustomEvent("morningnote:request-calendar-events"));
 })();

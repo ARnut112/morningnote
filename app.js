@@ -6,6 +6,8 @@ const WORKSPACE_BACKUP_FORMAT = "morningnote-workspace";
 const WORKSPACE_BACKUP_VERSION = 1;
 const MAX_WORKSPACE_BACKUP_BYTES = 10 * 1024 * 1024;
 const FOCUS_TIMER_STORAGE_KEY = "morningnote.focus-timer.v1";
+const CALENDAR_EVENTS_STORAGE_KEY = "morningnote.calendar-events.v1";
+const MAX_PHOTO_DATA_URL_LENGTH = 500_000;
 const FOCUS_TIMER_DURATION_MS = 25 * 60 * 1000;
 const EDGE_PADDING = 8;
 const TITLE_BUBBLE_VISIBLE_DURATION = 3 * 60 * 1000;
@@ -31,7 +33,6 @@ const scene = document.querySelector("#board");
 const notesContainer = document.querySelector("#notes");
 const propsLayer = document.querySelector("#props");
 const statusMessage = document.querySelector("#status-message");
-const noteCount = document.querySelector("#note-count");
 const emptyState = document.querySelector("#empty-state");
 const workspaceMenuDialog = document.querySelector("#workspace-menu-dialog");
 const openWorkspaceMenuButton = document.querySelector("#open-workspace-menu");
@@ -53,6 +54,20 @@ const videoDialog = document.querySelector("#video-dialog");
 const videoForm = document.querySelector("#video-form");
 const videoUrlInput = document.querySelector("#video-url");
 const videoPlayerHint = document.querySelector("#video-player-hint");
+const calendarDialog = document.querySelector("#calendar-dialog");
+const calendarMonthLabel = document.querySelector("#calendar-month-label");
+const calendarGrid = document.querySelector("#calendar-grid");
+const calendarSelectedLabel = document.querySelector("#calendar-selected-label");
+const calendarEventForm = document.querySelector("#calendar-event-form");
+const calendarEventInput = document.querySelector("#calendar-event-input");
+const calendarDeleteEventButton = document.querySelector("#calendar-delete-event");
+const photoFrameDialog = document.querySelector("#photo-frame-dialog");
+const photoFramePreview = document.querySelector("#photo-frame-preview");
+const photoFrameFileInput = document.querySelector("#photo-frame-file");
+const photoFramePixelateToggle = document.querySelector("#photo-frame-pixelate");
+const photoFrameCaptionInput = document.querySelector("#photo-frame-caption");
+const photoFrameHint = document.querySelector("#photo-frame-hint");
+const installPwaButton = document.querySelector("#install-pwa-button");
 const noteSearchButton = document.querySelector("#search-notes");
 const noteSearchDialog = document.querySelector("#note-search-dialog");
 const noteSearchInput = document.querySelector("#note-search-input");
@@ -70,15 +85,84 @@ let statusTimer;
 let statusTarget = null;
 let activeNoteId = null;
 let activeVideoPropId = null;
+let activePhotoPropId = null;
 let isCreatingNote = false;
 let draftStyleId = null;
 let editorReturnFocus = null;
 let videoReturnFocus = null;
+let calendarReturnFocus = null;
+let photoFrameReturnFocus = null;
 let focusTimerReturnFocus = null;
 let focusTimerExpiredOnLoad = false;
 let focusTimer;
+let calendarEvents = loadCalendarEvents();
+let calendarViewYear = new Date().getFullYear();
+let calendarViewMonth = new Date().getMonth();
+let calendarSelectedDateKey = getDateKey(new Date());
+let draftPhotoDataUrl = "";
+let draftPhotoSourceImage = null;
+let deferredInstallPrompt = null;
 let workspaceMenuReturnFocus = null;
 let pendingWorkspaceBackup = null;
+
+function isValidPhotoDataUrl(value) {
+  return (
+    typeof value === "string" &&
+    value.length <= MAX_PHOTO_DATA_URL_LENGTH &&
+    /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(value)
+  );
+}
+
+function getDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function loadCalendarEvents() {
+  try {
+    const raw = localStorage.getItem(CALENDAR_EVENTS_STORAGE_KEY);
+    if (raw === null) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const clean = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(key) && typeof value === "string" && value.trim()) {
+        clean[key] = value.trim().slice(0, 80);
+      }
+    }
+    return clean;
+  } catch (error) {
+    console.error("Could not load calendar events.", error);
+    return {};
+  }
+}
+
+function saveCalendarEvents() {
+  try {
+    localStorage.setItem(CALENDAR_EVENTS_STORAGE_KEY, JSON.stringify(calendarEvents));
+    dispatchCalendarEventsUpdated();
+    return true;
+  } catch (error) {
+    console.error("Could not save calendar events.", error);
+    showStatus("บันทึกนัดหมายปฏิทินไม่สำเร็จ");
+    return false;
+  }
+}
+
+function dispatchCalendarEventsUpdated() {
+  const todayKey = getDateKey(new Date());
+  const todayText = calendarEvents[todayKey] ?? "";
+  document.dispatchEvent(
+    new CustomEvent("morningnote:calendar-events-updated", {
+      detail: {
+        hasTodayEvent: Boolean(todayText),
+        todayText,
+      },
+    }),
+  );
+}
 
 function getYouTubeVideoId(value) {
   let url;
@@ -359,6 +443,8 @@ function normalizeWorkspaceBackup(data) {
             ? prop.videoId
             : getYouTubeVideoId(typeof prop.videoUrl === "string" ? prop.videoUrl : "") ?? "")
         : "";
+    const isPhotoFrame = prop.type === "photo-frame";
+    const photoDataUrl = isPhotoFrame && isValidPhotoDataUrl(prop.photoDataUrl) ? prop.photoDataUrl : "";
     return {
       id: prop.id,
       type: prop.type,
@@ -369,10 +455,24 @@ function normalizeWorkspaceBackup(data) {
       flip: prop.flip === true,
       videoUrl: videoId ? `https://www.youtube.com/watch?v=${videoId}` : "",
       videoId,
+      photoDataUrl,
+      photoPixelate: isPhotoFrame ? prop.photoPixelate !== false : true,
+      photoCaption:
+        isPhotoFrame && typeof prop.photoCaption === "string" ? prop.photoCaption.slice(0, 40) : "",
     };
   });
 
-  return { notes: normalizedNotes, props: normalizedProps };
+  let normalizedEvents = null;
+  if (data.calendarEvents && typeof data.calendarEvents === "object" && !Array.isArray(data.calendarEvents)) {
+    normalizedEvents = {};
+    for (const [key, value] of Object.entries(data.calendarEvents)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(key) && typeof value === "string" && value.trim()) {
+        normalizedEvents[key] = value.trim().slice(0, 80);
+      }
+    }
+  }
+
+  return { notes: normalizedNotes, props: normalizedProps, calendarEvents: normalizedEvents };
 }
 
 function restoreStorageValue(key, value) {
@@ -454,6 +554,7 @@ function downloadWorkspaceBackup() {
       exportedAt: new Date().toISOString(),
       notes,
       props: getCurrentProps(),
+      calendarEvents,
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], {
       type: "application/json",
@@ -713,7 +814,6 @@ function clampNote(note, element) {
 
 function renderNotes() {
   notesContainer.replaceChildren(...notes.map(createNoteElement));
-  if (noteCount) noteCount.textContent = `${notes.length} โน้ต`;
   updateEmptyState();
 }
 
@@ -1062,6 +1162,10 @@ restoreBackupInput.addEventListener("change", readWorkspaceBackupFile);
 document.querySelector("#confirm-workspace-restore").addEventListener("click", () => {
   if (!pendingWorkspaceBackup) return;
   if (!replaceWorkspaceData(pendingWorkspaceBackup.notes, pendingWorkspaceBackup.props)) return;
+  if (pendingWorkspaceBackup.calendarEvents) {
+    calendarEvents = pendingWorkspaceBackup.calendarEvents;
+    saveCalendarEvents();
+  }
   resetWorkspaceMenuConfirmations();
   setWorkspaceMenuStatus("กู้คืนโต๊ะทำงานแล้ว");
 });
@@ -1091,9 +1195,173 @@ document.querySelector("#cancel-clear-workspace").addEventListener("click", () =
 noteSearchButton.addEventListener("click", closeWorkspaceMenuForAction);
 captureWorkspaceButton.addEventListener("click", closeWorkspaceMenuForAction);
 
+const THAI_MONTHS_FULL = [
+  "มกราคม",
+  "กุมภาพันธ์",
+  "มีนาคม",
+  "เมษายน",
+  "พฤษภาคม",
+  "มิถุนายน",
+  "กรกฎาคม",
+  "สิงหาคม",
+  "กันยายน",
+  "ตุลาคม",
+  "พฤศจิกายน",
+  "ธันวาคม",
+];
+
+function formatThaiDateLabel(dateKey) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return `วันสำคัญ ${day} ${THAI_MONTHS_FULL[month - 1]} ${year + 543}`;
+}
+
+function renderCalendarDialog() {
+  calendarMonthLabel.textContent = `${THAI_MONTHS_FULL[calendarViewMonth]} ${calendarViewYear + 543}`;
+  const firstDayOfMonth = new Date(calendarViewYear, calendarViewMonth, 1);
+  const startWeekday = firstDayOfMonth.getDay();
+  const gridStart = new Date(calendarViewYear, calendarViewMonth, 1 - startWeekday);
+  const todayKey = getDateKey(new Date());
+
+  const cells = [];
+  for (let i = 0; i < 42; i += 1) {
+    const cellDate = new Date(
+      gridStart.getFullYear(),
+      gridStart.getMonth(),
+      gridStart.getDate() + i,
+    );
+    const key = getDateKey(cellDate);
+    const isOutside = cellDate.getMonth() !== calendarViewMonth;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "calendar-day";
+    if (isOutside) button.classList.add("is-outside");
+    if (key === todayKey) button.classList.add("is-today");
+    if (key === calendarSelectedDateKey) button.classList.add("is-selected");
+    if (calendarEvents[key]) button.classList.add("has-event");
+    button.dataset.dateKey = key;
+    button.textContent = String(cellDate.getDate());
+    button.setAttribute(
+      "aria-label",
+      `${cellDate.getDate()} ${THAI_MONTHS_FULL[cellDate.getMonth()]} ${cellDate.getFullYear() + 543}${calendarEvents[key] ? ` — ${calendarEvents[key]}` : ""}`,
+    );
+    button.setAttribute("aria-pressed", String(key === calendarSelectedDateKey));
+    cells.push(button);
+  }
+  calendarGrid.replaceChildren(...cells);
+
+  calendarSelectedLabel.textContent = formatThaiDateLabel(calendarSelectedDateKey);
+  const currentEvent = calendarEvents[calendarSelectedDateKey] ?? "";
+  calendarEventInput.value = currentEvent;
+  calendarDeleteEventButton.hidden = !currentEvent;
+}
+
+function openCalendarDialog(event) {
+  const { propId } = event.detail ?? {};
+  if (typeof propId !== "string") return;
+
+  const now = new Date();
+  calendarViewYear = now.getFullYear();
+  calendarViewMonth = now.getMonth();
+  calendarSelectedDateKey = getDateKey(now);
+  calendarReturnFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  renderCalendarDialog();
+  calendarDialog.showModal();
+  calendarEventInput.focus();
+}
+
+function closeCalendarDialog() {
+  const returnTarget = calendarReturnFocus;
+  calendarReturnFocus = null;
+  if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
+}
+
+function renderPhotoFrameDataUrl(image, pixelate) {
+  const sourceWidth = image.naturalWidth || image.width;
+  const sourceHeight = image.naturalHeight || image.height;
+  if (!sourceWidth || !sourceHeight) return "";
+
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) return "";
+
+  const maxSide = pixelate ? 48 : 320;
+  const scale = Math.min(1, maxSide / Math.max(sourceWidth, sourceHeight));
+  canvas.width = Math.max(12, Math.round(sourceWidth * scale));
+  canvas.height = Math.max(12, Math.round(sourceHeight * scale));
+  context.imageSmoothingEnabled = !pixelate;
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+  if (pixelate) return canvas.toDataURL("image/png");
+  return canvas.toDataURL("image/jpeg", 0.84);
+}
+
+function updatePhotoFramePreview() {
+  const pixelate = photoFramePixelateToggle.checked;
+  photoFramePreview.classList.toggle("is-smooth", !pixelate);
+  if (draftPhotoSourceImage) {
+    draftPhotoDataUrl = renderPhotoFrameDataUrl(draftPhotoSourceImage, pixelate);
+  }
+  if (draftPhotoDataUrl) {
+    photoFramePreview.src = draftPhotoDataUrl;
+    photoFrameHint.textContent = pixelate
+      ? "โหมด Pixel Art พร้อมวางในกรอบรูป"
+      : "โหมดภาพคมชัด พร้อมวางในกรอบรูป";
+  } else {
+    photoFramePreview.src = `${PROP_ASSET_PATH}/photo-frame.png`;
+    photoFrameHint.textContent = "กำลังใช้ภาพเริ่มต้น (พระอาทิตย์ตก) — เลือกรูปจากเครื่องเพื่อเปลี่ยนได้";
+  }
+}
+
+function loadImageElement(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพได้"));
+    img.src = src;
+  });
+}
+
+async function openPhotoFrameDialog(event) {
+  const { propId, photoDataUrl, photoPixelate, photoCaption } = event.detail ?? {};
+  if (typeof propId !== "string") return;
+
+  activePhotoPropId = propId;
+  photoFrameReturnFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  draftPhotoDataUrl = isValidPhotoDataUrl(photoDataUrl) ? photoDataUrl : "";
+  draftPhotoSourceImage = null;
+  photoFramePixelateToggle.checked = photoPixelate !== false;
+  photoFrameCaptionInput.value = typeof photoCaption === "string" ? photoCaption : "";
+  photoFrameFileInput.value = "";
+  updatePhotoFramePreview();
+
+  if (draftPhotoDataUrl) {
+    try {
+      draftPhotoSourceImage = await loadImageElement(draftPhotoDataUrl);
+    } catch {
+      draftPhotoSourceImage = null;
+    }
+  }
+
+  photoFrameDialog.showModal();
+  document.querySelector("#choose-photo-frame-file").focus();
+}
+
+function closePhotoFrameDialog() {
+  activePhotoPropId = null;
+  draftPhotoSourceImage = null;
+  const returnTarget = photoFrameReturnFocus;
+  photoFrameReturnFocus = null;
+  if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
+}
+
 document.addEventListener("morningnote:create-note", createNote);
 document.addEventListener("morningnote:open-player", openVideoPlayer);
 document.addEventListener("morningnote:open-focus-timer", openFocusTimer);
+document.addEventListener("morningnote:open-calendar", openCalendarDialog);
+document.addEventListener("morningnote:open-photo-frame", openPhotoFrameDialog);
+document.addEventListener("morningnote:request-calendar-events", dispatchCalendarEventsUpdated);
 focusTimerToggle.addEventListener("click", toggleFocusTimer);
 focusTimerReset.addEventListener("click", resetFocusTimer);
 focusTimerDialog.addEventListener("close", closeFocusTimer);
@@ -1173,6 +1441,150 @@ noteSearchDialog.addEventListener("click", (event) => {
   if (event.target === noteSearchDialog) noteSearchDialog.close();
 });
 
+document.querySelector("#close-calendar").addEventListener("click", () => calendarDialog.close());
+calendarDialog.addEventListener("close", closeCalendarDialog);
+calendarDialog.addEventListener("click", (event) => {
+  if (event.target === calendarDialog) calendarDialog.close();
+});
+document.querySelector("#calendar-prev-month").addEventListener("click", () => {
+  if (calendarViewMonth === 0) {
+    calendarViewMonth = 11;
+    calendarViewYear -= 1;
+  } else {
+    calendarViewMonth -= 1;
+  }
+  renderCalendarDialog();
+});
+document.querySelector("#calendar-next-month").addEventListener("click", () => {
+  if (calendarViewMonth === 11) {
+    calendarViewMonth = 0;
+    calendarViewYear += 1;
+  } else {
+    calendarViewMonth += 1;
+  }
+  renderCalendarDialog();
+});
+document.querySelector("#calendar-today-btn").addEventListener("click", () => {
+  const now = new Date();
+  calendarViewYear = now.getFullYear();
+  calendarViewMonth = now.getMonth();
+  calendarSelectedDateKey = getDateKey(now);
+  renderCalendarDialog();
+});
+calendarGrid.addEventListener("click", (event) => {
+  const dayButton = event.target.closest(".calendar-day");
+  if (!dayButton) return;
+  const key = dayButton.dataset.dateKey;
+  if (!key) return;
+  const [year, month] = key.split("-").map(Number);
+  calendarViewYear = year;
+  calendarViewMonth = month - 1;
+  calendarSelectedDateKey = key;
+  renderCalendarDialog();
+  calendarEventInput.focus();
+});
+calendarEventForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = calendarEventInput.value.trim();
+  if (text) calendarEvents[calendarSelectedDateKey] = text;
+  else delete calendarEvents[calendarSelectedDateKey];
+  if (saveCalendarEvents()) {
+    renderCalendarDialog();
+    showStatus(text ? "บันทึกนัดหมายในปฏิทินแล้ว" : "ลบรายการวันนั้นแล้ว");
+  }
+});
+calendarDeleteEventButton.addEventListener("click", () => {
+  delete calendarEvents[calendarSelectedDateKey];
+  if (saveCalendarEvents()) {
+    renderCalendarDialog();
+    showStatus("ลบรายการในปฏิทินแล้ว");
+  }
+});
+
+document.querySelector("#close-photo-frame").addEventListener("click", () => photoFrameDialog.close());
+document.querySelector("#cancel-photo-frame").addEventListener("click", () => photoFrameDialog.close());
+photoFrameDialog.addEventListener("close", closePhotoFrameDialog);
+photoFrameDialog.addEventListener("click", (event) => {
+  if (event.target === photoFrameDialog) photoFrameDialog.close();
+});
+document.querySelector("#choose-photo-frame-file").addEventListener("click", () => {
+  photoFrameFileInput.click();
+});
+photoFrameFileInput.addEventListener("change", async () => {
+  const file = photoFrameFileInput.files?.[0];
+  if (!file) return;
+  photoFrameFileInput.value = "";
+  if (file.size > 15 * 1024 * 1024) {
+    photoFrameHint.textContent = "ไฟล์รูปใหญ่เกินไป (จำกัด 15 MB)";
+    return;
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    draftPhotoSourceImage = await loadImageElement(objectUrl);
+    updatePhotoFramePreview();
+  } catch (error) {
+    console.error("Could not load selected photo.", error);
+    photoFrameHint.textContent = "เปิดไฟล์รูปภาพนี้ไม่สำเร็จ กรุณาลองไฟล์อื่น";
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+});
+photoFramePixelateToggle.addEventListener("change", updatePhotoFramePreview);
+document.querySelector("#reset-photo-frame").addEventListener("click", () => {
+  draftPhotoSourceImage = null;
+  draftPhotoDataUrl = "";
+  photoFrameCaptionInput.value = "";
+  updatePhotoFramePreview();
+});
+document.querySelector("#save-photo-frame").addEventListener("click", () => {
+  if (!activePhotoPropId) return;
+  document.dispatchEvent(
+    new CustomEvent("morningnote:update-prop-photo", {
+      detail: {
+        propId: activePhotoPropId,
+        photoDataUrl: draftPhotoDataUrl,
+        photoPixelate: photoFramePixelateToggle.checked,
+        photoCaption: photoFrameCaptionInput.value.trim(),
+      },
+    }),
+  );
+  photoFrameDialog.close();
+  showStatus(draftPhotoDataUrl ? "อัปเดตภาพในกรอบรูปแล้ว" : "รีเซ็ตกรอบรูปเป็นภาพเริ่มต้นแล้ว");
+});
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  if (installPwaButton) installPwaButton.hidden = false;
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  if (installPwaButton) installPwaButton.hidden = true;
+  showStatus("ติดตั้ง Morningnote เป็นแอปแล้ว!");
+});
+installPwaButton?.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  installPwaButton.hidden = true;
+  closeWorkspaceMenu();
+});
+
+if (
+  "serviceWorker" in navigator &&
+  (location.protocol === "https:" ||
+    location.hostname === "localhost" ||
+    location.hostname === "127.0.0.1")
+) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((error) => {
+      console.error("Service worker registration failed.", error);
+    });
+  });
+}
+
 function cycleNoteTitleBubbles() {
   document.body.classList.add("note-bubbles-visible");
   window.setTimeout(() => {
@@ -1183,4 +1595,5 @@ function cycleNoteTitleBubbles() {
 
 renderNotes();
 if (notes.length > 0) normalizeNotePositions();
+dispatchCalendarEventsUpdated();
 cycleNoteTitleBubbles();

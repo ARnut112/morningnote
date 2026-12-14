@@ -4,12 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#34384e" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Morningnote" />
     <meta name="description" content="พื้นที่จดโน้ตเล็ก ๆ ที่ขยับ จัดวาง และเก็บไว้ในเบราว์เซอร์ของคุณได้" />
     <title>Morningnote — โน๊ตน่าร๊ากกก</title>
-    <link rel="stylesheet" href="styles.css?v=49" />
-    <script src="props.js?v=2" defer></script>
-    <script src="app.js?v=22" defer></script>
-    <script src="decor.js?v=25" defer></script>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="styles.css?v=50" />
+    <script src="props.js?v=3" defer></script>
+    <script src="app.js?v=23" defer></script>
+    <script src="decor.js?v=27" defer></script>
   </head>
   <body data-scene="sunset">
     <header class="toolbar">
@@ -34,8 +41,7 @@
       <section
         class="board"
         id="board"
-        aria-label="โต๊ะทำงานและผนังกั้น"
-        aria-describedby="board-help">
+        aria-label="โต๊ะทำงานและผนังกั้น">
         <div class="scene-backdrop" aria-hidden="true"></div>
         <div class="scene-art" aria-hidden="true"></div>
         <div class="scene-prop-rails" aria-label="รายการพร็อพแบบด่วน">
@@ -48,7 +54,6 @@
             <div class="scene-prop-rail-items" id="standard-props"></div>
           </section>
         </div>
-        <div class="window-glow" aria-hidden="true"></div>
         <div class="props" id="props"></div>
         <button
           class="decor-button prop-add-button"
@@ -62,50 +67,12 @@
         </button>
         <div class="wall-frame">
           <div class="wall-surface" id="wall-surface">
-            <div class="wall-caption" aria-hidden="true">
-              <span class="wall-status-light"></span>
-              <span>MY WORKSPACE</span>
-              <span class="wall-caption-divider">/</span>
-              <span class="wall-caption-subtitle">มุมทำงานของฉัน</span>
-            </div>
-            <p class="wall-help" id="board-help">แปะความคิดไว้บนผนัง แล้วลากจัดวางได้ตามใจ</p>
             <div class="notes" id="notes"></div>
             <div class="empty-state" id="empty-state" aria-hidden="true" hidden>
               <span class="empty-sparkle" aria-hidden="true">✳</span>
               <span>แตะปุ่ม + เพื่อเลือกพร็อพ แล้วเริ่มจัดโต๊ะทำงาน</span>
             </div>
           </div>
-        </div>
-
-        <div class="desk" aria-hidden="true">
-          <div class="desk-top"></div>
-          <div class="desk-front">
-            <div class="desk-drawer"></div>
-            <div class="drawer-handle"></div>
-          </div>
-          <svg class="desk-plant" viewBox="0 0 100 150">
-            <path d="M50 104C20 82 24 48 45 26c11 26 12 49 5 78M49 105C72 79 70 48 57 20 43 48 42 79 49 105M48 91C23 76 17 58 22 42c17 12 26 26 28 47M52 93c25-16 34-34 30-52-18 12-28 27-32 48" fill="none" stroke="#69836d" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
-            <path d="M35 105h31l-4 34H39z" fill="#b46f50"/>
-            <path d="M33 105h35v8H33z" fill="#c88763"/>
-            <path d="M41 117h20" stroke="#d49b7b" stroke-linecap="round" stroke-width="2"/>
-          </svg>
-          <svg class="desk-keyboard" viewBox="0 0 360 112">
-            <defs>
-              <pattern id="key-grid" width="21" height="19" patternUnits="userSpaceOnUse">
-                <rect x="2" y="2" width="17" height="14" rx="3" fill="#d9d4c9"/>
-                <path d="M5 5h10" stroke="#f8f6f0" stroke-linecap="round" stroke-width="1.5"/>
-              </pattern>
-            </defs>
-            <path d="M16 12h328a12 12 0 0 1 12 12v64a12 12 0 0 1-12 12H16A12 12 0 0 1 4 88V24a12 12 0 0 1 12-12Z" fill="#b9b5aa" stroke="#a29d91" stroke-width="3"/>
-            <path d="M23 20h314v65H23z" fill="url(#key-grid)"/>
-            <rect x="112" y="72" width="136" height="10" rx="4" fill="#d9d4c9"/>
-          </svg>
-          <svg class="desk-mug" viewBox="0 0 94 105">
-            <path d="M66 31h9a13 13 0 0 1 0 26h-9" fill="none" stroke="#a85f48" stroke-width="8"/>
-            <path d="M17 25h53l-5 67H22z" fill="#c67b5e"/>
-            <path d="M21 31h45M27 81h32" stroke="#dc9b7e" stroke-linecap="round" stroke-width="3"/>
-            <path d="M32 17c-5-7 5-9 0-15M49 17c-5-7 5-9 0-15" fill="none" stroke="#a9a69b" stroke-linecap="round" stroke-width="3"/>
-          </svg>
         </div>
 
         <p class="status-message" id="status-message" role="status" aria-live="polite"></p>
@@ -208,6 +175,12 @@
                 <span>ถ่ายภาพโต๊ะ</span>
               </button>
             </div>
+            <button class="workspace-menu-action" id="install-pwa-button" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4v10m0 0 4-4m-4 4-4-4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
+              </svg>
+              <span>ติดตั้งแอป Morningnote</span>
+            </button>
           </section>
 
           <section class="workspace-menu-section" aria-label="สำรองข้อมูล">
@@ -366,6 +339,91 @@
             <button class="note-save-button" id="toggle-focus-timer" type="button">
               เริ่มโฟกัส
             </button>
+          </div>
+        </div>
+      </section>
+    </dialog>
+
+    <dialog class="note-dialog calendar-dialog" id="calendar-dialog" aria-labelledby="calendar-dialog-title">
+      <section class="note-editor">
+        <div class="note-editor-paper calendar-paper">
+          <div class="note-editor-heading">
+            <span class="note-editor-pin" aria-hidden="true"></span>
+            <div>
+              <p class="note-editor-eyebrow">A LITTLE SCHEDULE</p>
+              <h2 id="calendar-dialog-title">ปฏิทินตั้งโต๊ะ</h2>
+            </div>
+            <button class="note-editor-close" id="close-calendar" type="button" aria-label="ปิดปฏิทิน">×</button>
+          </div>
+          <div class="calendar-nav">
+            <button class="calendar-nav-btn" id="calendar-prev-month" type="button" aria-label="เดือนก่อนหน้า">‹</button>
+            <strong class="calendar-month-label" id="calendar-month-label"></strong>
+            <button class="calendar-nav-btn" id="calendar-next-month" type="button" aria-label="เดือนถัดไป">›</button>
+            <button class="calendar-today-btn" id="calendar-today-btn" type="button">วันนี้</button>
+          </div>
+          <div class="calendar-weekdays" aria-hidden="true">
+            <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
+          </div>
+          <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="วันในเดือน"></div>
+          <form class="calendar-event-form" id="calendar-event-form">
+            <label class="note-editor-label" id="calendar-selected-label" for="calendar-event-input">โน้ตประจำวัน</label>
+            <input
+              class="calendar-event-input"
+              id="calendar-event-input"
+              type="text"
+              maxlength="80"
+              autocomplete="off"
+              placeholder="เพิ่มนัดหมายหรือสิ่งสำคัญของวันนี้..."
+            />
+            <div class="note-editor-actions">
+              <button class="note-cancel-button" id="calendar-delete-event" type="button" hidden>ลบรายการ</button>
+              <button class="note-save-button" type="submit">บันทึกวันสำคัญ</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </dialog>
+
+    <dialog class="note-dialog photo-frame-dialog" id="photo-frame-dialog" aria-labelledby="photo-frame-dialog-title">
+      <section class="note-editor">
+        <div class="note-editor-paper photo-frame-paper">
+          <div class="note-editor-heading">
+            <span class="note-editor-pin" aria-hidden="true"></span>
+            <div>
+              <p class="note-editor-eyebrow">A LITTLE MEMORY</p>
+              <h2 id="photo-frame-dialog-title">ตกแต่งกรอบรูป</h2>
+            </div>
+            <button class="note-editor-close" id="close-photo-frame" type="button" aria-label="ปิดหน้าต่างกรอบรูป">×</button>
+          </div>
+          <div class="photo-frame-preview-wrap">
+            <img class="photo-frame-preview-img" id="photo-frame-preview" alt="ตัวอย่างภาพในกรอบรูป" />
+          </div>
+          <div class="photo-frame-upload-row">
+            <button class="photo-frame-upload-btn" id="choose-photo-frame-file" type="button">เลือกรูปภาพจากเครื่อง</button>
+            <input id="photo-frame-file" type="file" accept="image/*" hidden />
+            <label class="photo-frame-pixel-toggle" for="photo-frame-pixelate">
+              <input id="photo-frame-pixelate" type="checkbox" checked />
+              <span>สไตล์ Pixel Art</span>
+            </label>
+          </div>
+          <label class="note-editor-label" for="photo-frame-caption">คำบรรยายสั้น ๆ (ไม่บังคับ)</label>
+          <input
+            class="photo-frame-caption-input"
+            id="photo-frame-caption"
+            type="text"
+            maxlength="40"
+            autocomplete="off"
+            placeholder="เช่น น้องแมว, ทริปเชียงใหม่..."
+          />
+          <p class="photo-frame-hint" id="photo-frame-hint" aria-live="polite">
+            รูปจะถูกย่อขนาดและเก็บไว้ในเบราว์เซอร์ของคุณ
+          </p>
+          <div class="note-editor-actions">
+            <button class="note-cancel-button" id="reset-photo-frame" type="button">ใช้ภาพเริ่มต้น</button>
+            <div>
+              <button class="note-cancel-button" id="cancel-photo-frame" type="button">ยกเลิก</button>
+              <button class="note-save-button" id="save-photo-frame" type="button">บันทึกกรอบรูป</button>
+            </div>
           </div>
         </div>
       </section>
