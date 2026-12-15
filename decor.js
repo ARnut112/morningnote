@@ -28,6 +28,7 @@
     "ธ.ค.",
   ];
   const THAI_WEEKDAYS_SHORT = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+  const CALENDAR_WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
   const MAX_PHOTO_DATA_URL_LENGTH = 500_000;
   const CAT_MOODS = [
     { text: "เมี๊ยว~~", isHeart: false },
@@ -162,14 +163,36 @@
   function renderCalendarDisplay(prop, now = new Date()) {
     const display = prop.querySelector(".prop-calendar-display");
     if (!display) return;
-    const monthText = THAI_MONTHS_SHORT[now.getMonth()];
-    const dayText = String(now.getDate());
+    const monthText = `${THAI_MONTHS_SHORT[now.getMonth()]} ${now.getFullYear() + 543}`;
     const weekdayText = THAI_WEEKDAYS_SHORT[now.getDay()];
+    const firstWeekday = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const weekCount = Math.ceil((firstWeekday + daysInMonth) / 7);
+    const monthDays = display.querySelector(".prop-calendar-dates");
 
     display.querySelector(".prop-calendar-month").textContent = monthText;
-    display.querySelector(".prop-calendar-day").textContent = dayText;
-    display.querySelector(".prop-calendar-weekday").textContent = weekdayText;
-    display.querySelector(".prop-calendar-dot").hidden = !calendarTodayEvent.hasTodayEvent;
+    display.querySelector(".prop-calendar-weekdays").replaceChildren(
+      ...CALENDAR_WEEKDAYS.map((day) => {
+        const label = document.createElement("span");
+        label.textContent = day;
+        return label;
+      }),
+    );
+    monthDays.style.setProperty("--calendar-weeks", String(weekCount));
+    monthDays.replaceChildren(
+      ...Array.from({ length: weekCount * 7 }, (_, index) => {
+        const day = index - firstWeekday + 1;
+        const cell = document.createElement("span");
+        if (day > 0 && day <= daysInMonth) {
+          cell.textContent = String(day);
+          if (day === now.getDate()) {
+            cell.classList.add("is-today");
+            if (calendarTodayEvent.hasTodayEvent) cell.classList.add("has-event");
+          }
+        }
+        return cell;
+      }),
+    );
 
     const name = catalog.get(prop.dataset.type).name;
     const eventSuffix = calendarTodayEvent.todayText
@@ -177,7 +200,7 @@
       : "";
     prop.setAttribute(
       "aria-label",
-      `${name} — วัน${weekdayText} ${dayText} ${monthText}${eventSuffix} คลิกเพื่อเปิดปฏิทิน ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
+      `${name} — วัน${weekdayText} ${now.getDate()} ${monthText}${eventSuffix} คลิกเพื่อเปิดปฏิทิน ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
     );
   }
 
@@ -463,9 +486,7 @@
     }
     const calendarDisplay = el.querySelector(".prop-calendar-display");
     if (calendarDisplay) {
-      calendarDisplay.querySelector(".prop-calendar-month").style.fontSize = `${Math.max(6, 12 * p.s)}px`;
-      calendarDisplay.querySelector(".prop-calendar-day").style.fontSize = `${Math.max(10, 30 * p.s)}px`;
-      calendarDisplay.querySelector(".prop-calendar-weekday").style.fontSize = `${Math.max(6, 10 * p.s)}px`;
+      calendarDisplay.style.fontSize = `${Math.max(4, 11 * p.s)}px`;
     }
   }
 
@@ -619,15 +640,12 @@
 
       const monthEl = document.createElement("span");
       monthEl.className = "prop-calendar-month";
-      const dayEl = document.createElement("strong");
-      dayEl.className = "prop-calendar-day";
-      const weekdayEl = document.createElement("span");
-      weekdayEl.className = "prop-calendar-weekday";
-      const dotEl = document.createElement("span");
-      dotEl.className = "prop-calendar-dot";
-      dotEl.hidden = true;
+      const weekdaysEl = document.createElement("div");
+      weekdaysEl.className = "prop-calendar-weekdays";
+      const datesEl = document.createElement("div");
+      datesEl.className = "prop-calendar-dates";
 
-      display.append(monthEl, dayEl, weekdayEl, dotEl);
+      display.append(monthEl, weekdaysEl, datesEl);
       el.append(img, display, tools);
       renderCalendarDisplay(el);
     } else {
@@ -1169,20 +1187,22 @@
   function drawCalendarDisplay(context, prop, display, boardRect) {
     const propRect = prop.getBoundingClientRect();
     const isFlipped = prop.classList.contains("is-flipped");
-    const x = propRect.left - boardRect.left + propRect.width * (isFlipped ? 0.26 : 0.12);
-    const y = propRect.top - boardRect.top + propRect.height * 0.19;
-    const w = propRect.width * 0.62;
-    const h = propRect.height * 0.66;
+    const x = propRect.left - boardRect.left + propRect.width * (isFlipped ? 0.24 : 0.16);
+    const y = propRect.top - boardRect.top + propRect.height * 0.29;
+    const w = propRect.width * 0.60;
+    const h = propRect.height * 0.52;
     const skewX = Math.tan(((isFlipped ? 4 : -4) * Math.PI) / 180);
 
     const monthEl = display.querySelector(".prop-calendar-month");
-    const dayEl = display.querySelector(".prop-calendar-day");
-    const weekdayEl = display.querySelector(".prop-calendar-weekday");
-    const dotEl = display.querySelector(".prop-calendar-dot");
+    const weekdays = display.querySelector(".prop-calendar-weekdays").children;
+    const dateCells = display.querySelector(".prop-calendar-dates").children;
+    const weekCount = Number(
+      display.querySelector(".prop-calendar-dates").style.getPropertyValue("--calendar-weeks"),
+    );
 
     context.save();
     context.globalCompositeOperation = "multiply";
-    context.globalAlpha = 0.76;
+    context.globalAlpha = 0.86;
     context.translate(x + w / 2, y + h / 2);
     context.transform(1, 0, skewX, 1, 0, 0);
     context.translate(-w / 2, -h / 2);
@@ -1190,25 +1210,50 @@
     context.textAlign = "center";
     context.textBaseline = "middle";
     const monthStyle = getComputedStyle(monthEl);
-    context.fillStyle = "#946e59";
+    context.fillStyle = "#73503d";
     context.font = `${monthStyle.fontWeight} ${monthStyle.fontSize} ${monthStyle.fontFamily}`;
-    context.fillText(monthEl.textContent, w / 2, h * 0.16);
+    context.fillText(monthEl.textContent, w / 2, h * 0.08);
 
-    const dayStyle = getComputedStyle(dayEl);
-    context.fillStyle = "#544238";
-    context.font = `${dayStyle.fontWeight} ${dayStyle.fontSize} ${dayStyle.fontFamily}`;
-    context.fillText(dayEl.textContent, w / 2, h * 0.52);
-
-    const weekdayStyle = getComputedStyle(weekdayEl);
+    const weekdayStyle = getComputedStyle(weekdays[0]);
     context.fillStyle = "#826e5f";
     context.font = `${weekdayStyle.fontWeight} ${weekdayStyle.fontSize} ${weekdayStyle.fontFamily}`;
-    context.fillText(weekdayEl.textContent, w / 2, h * 0.8);
+    const cellWidth = w / 7;
+    const headingY = h * 0.22;
+    Array.from(weekdays).forEach((weekday, index) => {
+      context.fillText(weekday.textContent, cellWidth * (index + 0.5), headingY);
+    });
 
-    if (dotEl && !dotEl.hidden) {
-      context.fillStyle = "#ad7360";
-      const markSize = Math.max(2, w * 0.09);
-      context.fillRect(w * 0.84 - markSize / 2, h * 0.84 - markSize / 2, markSize, markSize);
-    }
+    const dayStyle = getComputedStyle(dateCells[0]);
+    context.font = `${dayStyle.fontWeight} ${dayStyle.fontSize} ${dayStyle.fontFamily}`;
+    const dayAreaTop = h * 0.34;
+    const dayAreaHeight = h - dayAreaTop;
+    const rowHeight = dayAreaHeight / weekCount;
+    Array.from(dateCells).forEach((cell, index) => {
+      if (!cell.textContent) return;
+      const column = index % 7;
+      const row = Math.floor(index / 7);
+      const centerX = cellWidth * (column + 0.5);
+      const centerY = dayAreaTop + rowHeight * (row + 0.5);
+      const isToday = cell.classList.contains("is-today");
+      if (isToday) {
+        context.beginPath();
+        context.fillStyle = "#b94e5b";
+        context.arc(
+          centerX,
+          centerY,
+          Math.max(2, Math.min(cellWidth, rowHeight) * 0.38),
+          0,
+          Math.PI * 2,
+        );
+        context.fill();
+      }
+      context.fillStyle = isToday ? "#fff8e9" : "#544238";
+      context.fillText(cell.textContent, centerX, centerY);
+      if (cell.classList.contains("has-event")) {
+        context.fillStyle = "#ad493f";
+        context.fillRect(centerX + cellWidth * 0.22, centerY + rowHeight * 0.2, 1.5, 1.5);
+      }
+    });
     context.restore();
   }
 

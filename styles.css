@@ -562,66 +562,91 @@ main {
 .prop-calendar-display {
   position: absolute;
   z-index: 1;
-  top: 19%;
-  left: 12%;
-  width: 62%;
-  height: 66%;
+  top: 29%;
+  left: 16%;
+  width: 60%;
+  height: 52%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2%;
+  justify-content: flex-start;
   background: transparent;
   color: #665347;
-  font-family: "Courier New", monospace;
+  font-family: "DM Sans", "Prompt", sans-serif;
   line-height: 1;
   text-align: center;
   transform: skewX(-4deg);
   mix-blend-mode: multiply;
-  opacity: .76;
+  opacity: .9;
   pointer-events: none;
   overflow: hidden;
 }
 
 .prop.is-flipped .prop-calendar-display {
-  left: 26%;
+  left: 24%;
   transform: skewX(4deg);
 }
 
 .prop-calendar-month {
-  width: auto;
-  padding: 0;
-  color: #946e59;
-  font-family: "Courier New", monospace;
-  font-weight: 600;
-  letter-spacing: 0;
+  display: grid;
+  width: 100%;
+  height: 16%;
+  place-items: center;
+  color: #73503d;
+  font-size: 1.05em;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.prop-calendar-day {
-  margin-top: auto;
-  font-family: "Courier New", monospace;
-  font-weight: 600;
-  color: #544238;
+.prop-calendar-weekdays,
+.prop-calendar-dates {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
-.prop-calendar-weekday {
-  margin-bottom: auto;
+.prop-calendar-weekdays {
+  height: 14%;
   color: #826e5f;
-  font-weight: 400;
+  font-size: .78em;
+  font-weight: 600;
 }
 
-.prop-calendar-dot {
+.prop-calendar-weekdays span,
+.prop-calendar-dates span {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+}
+
+.prop-calendar-dates {
+  flex: 1;
+  grid-template-rows: repeat(var(--calendar-weeks, 5), minmax(0, 1fr));
+  color: #544238;
+  font-size: .92em;
+  font-weight: 500;
+}
+
+.prop-calendar-dates .is-today {
+  border: 1px solid #b94e5b;
+  border-radius: 50%;
+  color: #a53d4b;
+  font-weight: 700;
+}
+
+.prop-calendar-dates .has-event {
+  position: relative;
+}
+
+.prop-calendar-dates .has-event::after {
   position: absolute;
-  right: 9%;
-  bottom: 9%;
-  width: 9%;
-  aspect-ratio: 1;
-  border-radius: 1px;
-  background: #ad7360;
-}
-
-.prop-calendar-dot[hidden] {
-  display: none;
+  right: 10%;
+  bottom: 10%;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #ad493f;
+  content: "";
 }
 
 .prop-photo-screen {

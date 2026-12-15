@@ -33,7 +33,7 @@ const PROP_CATALOG = [
   { id: "lucky-cat", name: "แมวกวัก", cat: "decor", w: 104, h: 123, anim: { steps: [[0, 2200], [1, 130], [2, 130], [3, 130], [2, 130], [1, 130], [0, 130], [1, 130], [2, 130], [3, 130], [2, 130], [1, 130]] } },
   { id: "notebook", name: "สมุดโน้ต", cat: "paper", w: 160, h: 191 },
   { id: "notepad", name: "สมุดจดโน้ต", cat: "paper", w: 130, h: 175 },
-  { id: "calendar", name: "ปฏิทินตั้งโต๊ะ", cat: "paper", w: 199, h: 165, asset: "calendar-8bit" },
+  { id: "calendar", name: "ปฏิทินตั้งโต๊ะ", cat: "paper", w: 199, h: 165, scale: 0.9, asset: "calendar-8bit" },
   { id: "photo-frame", name: "กรอบรูปพระอาทิตย์ตก", cat: "decor", w: 171, h: 153 },
   { id: "clipboard", name: "คลิปบอร์ด", cat: "paper", w: 148, h: 197 },
   { id: "mug", name: "แก้วมัคแมว", cat: "drink", w: 136, h: 138, anim: { steps: [[0, 3200], [1, 160]] } },
