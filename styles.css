@@ -1119,7 +1119,8 @@ body.dock-open .status-message {
 
 .note-title-bubble,
 .prop-meow-bubble,
-.prop-notification-bubble {
+.prop-notification-bubble,
+.prop-calendar-bubble {
   position: absolute;
   z-index: 4;
   bottom: calc(100% + 7px);
@@ -1145,24 +1146,28 @@ body.dock-open .status-message {
 }
 
 .prop.tools-below .prop-meow-bubble,
-.prop.tools-below .prop-notification-bubble {
+.prop.tools-below .prop-notification-bubble,
+.prop.tools-below .prop-calendar-bubble {
   top: calc(100% + 7px);
   bottom: auto;
 }
 
 .prop.is-selected:not(.is-dragging):not(.tools-below) .prop-meow-bubble,
-.prop.is-selected:not(.is-dragging):not(.tools-below) .prop-notification-bubble {
+.prop.is-selected:not(.is-dragging):not(.tools-below) .prop-notification-bubble,
+.prop.is-selected:not(.is-dragging):not(.tools-below) .prop-calendar-bubble {
   bottom: calc(100% + 58px);
 }
 
 .prop.is-selected:not(.is-dragging).tools-below .prop-meow-bubble,
-.prop.is-selected:not(.is-dragging).tools-below .prop-notification-bubble {
+.prop.is-selected:not(.is-dragging).tools-below .prop-notification-bubble,
+.prop.is-selected:not(.is-dragging).tools-below .prop-calendar-bubble {
   top: calc(100% + 58px);
 }
 
 .note-title-bubble::after,
 .prop-meow-bubble::after,
-.prop-notification-bubble::after {
+.prop-notification-bubble::after,
+.prop-calendar-bubble::after {
   position: absolute;
   bottom: -6px;
   left: 50%;
@@ -1176,7 +1181,8 @@ body.dock-open .status-message {
 }
 
 .prop.tools-below .prop-meow-bubble::after,
-.prop.tools-below .prop-notification-bubble::after {
+.prop.tools-below .prop-notification-bubble::after,
+.prop.tools-below .prop-calendar-bubble::after {
   top: -6px;
   bottom: auto;
   border: 0;
@@ -1193,10 +1199,19 @@ body.note-bubbles-visible .note-title-bubble,
 .note.is-title-hovered .note-title-bubble,
 .note.is-title-focused .note-title-bubble,
 .prop-meow-bubble.is-visible,
-.prop-notification-bubble.is-visible {
+.prop-notification-bubble.is-visible,
+.prop-calendar-bubble.is-visible,
+.prop[data-type="calendar"]:hover .prop-calendar-bubble,
+.prop[data-type="calendar"].is-selected:not(.is-dragging) .prop-calendar-bubble,
+.prop[data-type="calendar"]:focus-visible .prop-calendar-bubble {
   transform: translate(-50%, 0);
   opacity: 1;
   visibility: visible;
+}
+
+.prop-calendar-bubble {
+  white-space: pre-line;
+  font-family: "Prompt", sans-serif;
 }
 
 .note::before {

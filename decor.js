@@ -11,6 +11,8 @@
   const CAT_MOOD_MIN_DURATION = 3_000;
   const CAT_MOOD_MAX_DURATION = 5_000;
   const CAT_REMINDER_DURATION = 60_000;
+  const CALENDAR_REMINDER_INTERVAL = 60_000;
+  const CALENDAR_REMINDER_DURATION = 8_000;
   const NOTE_PROP_IDS = new Set(["sticky-yellow", "paper-note", "sticky-smile", "sticky-heart"]);
   const SYSTEM_PROP_IDS = new Set(["clock", "calendar", "photo-frame"]);
   const THAI_MONTHS_SHORT = [
@@ -26,6 +28,20 @@
     "ต.ค.",
     "พ.ย.",
     "ธ.ค.",
+  ];
+  const THAI_MONTHS_FULL = [
+    "มกราคม",
+    "กุมภาพันธ์",
+    "มีนาคม",
+    "เมษายน",
+    "พฤษภาคม",
+    "มิถุนายน",
+    "กรกฎาคม",
+    "สิงหาคม",
+    "กันยายน",
+    "ตุลาคม",
+    "พฤศจิกายน",
+    "ธันวาคม",
   ];
   const THAI_WEEKDAYS_SHORT = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
   const CALENDAR_WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
@@ -164,6 +180,7 @@
     const display = prop.querySelector(".prop-calendar-display");
     if (!display) return;
     const monthText = `${THAI_MONTHS_SHORT[now.getMonth()]} ${now.getFullYear() + 543}`;
+    const fullMonthText = THAI_MONTHS_FULL[now.getMonth()];
     const weekdayText = THAI_WEEKDAYS_SHORT[now.getDay()];
     const firstWeekday = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
     const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -193,6 +210,19 @@
         return cell;
       }),
     );
+    const bubble = prop.querySelector(".prop-calendar-bubble");
+    if (bubble) {
+      const dateText = `วันที่ ${now.getDate()} ${fullMonthText} ${now.getFullYear() + 543}`;
+      if (!calendarTodayEvent.hasTodayEvent) {
+        bubble.classList.remove("is-reminder", "is-visible");
+      }
+      bubble.textContent =
+        bubble.classList.contains("is-reminder") && calendarTodayEvent.hasTodayEvent
+          ? `🔔 แจ้งเตือนนัดหมายวันนี้\n${calendarTodayEvent.todayText}`
+          : calendarTodayEvent.hasTodayEvent
+            ? `${dateText}\nคุณมีนัดหมาย: ${calendarTodayEvent.todayText}`
+            : `${dateText}\nคุณยังไม่มีนัดหมายใดๆ`;
+    }
 
     const name = catalog.get(prop.dataset.type).name;
     const eventSuffix = calendarTodayEvent.todayText
@@ -213,6 +243,25 @@
     const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
     window.clearTimeout(calendarRefreshTimeout);
     calendarRefreshTimeout = window.setTimeout(updateCalendarDisplays, Math.max(1000, nextMidnight - now));
+  }
+
+  function scheduleCalendarReminder(prop) {
+    function remind() {
+      if (!prop.isConnected) return;
+      const bubble = prop.querySelector(".prop-calendar-bubble");
+      if (bubble && calendarTodayEvent.hasTodayEvent) {
+        bubble.classList.add("is-reminder", "is-visible");
+        renderCalendarDisplay(prop);
+        window.setTimeout(() => {
+          if (!prop.isConnected) return;
+          bubble.classList.remove("is-reminder", "is-visible");
+          renderCalendarDisplay(prop);
+        }, CALENDAR_REMINDER_DURATION);
+      }
+      window.setTimeout(remind, CALENDAR_REMINDER_INTERVAL);
+    }
+
+    window.setTimeout(remind, CALENDAR_REMINDER_INTERVAL);
   }
 
   function updateClockDisplays() {
@@ -644,10 +693,16 @@
       weekdaysEl.className = "prop-calendar-weekdays";
       const datesEl = document.createElement("div");
       datesEl.className = "prop-calendar-dates";
+      const bubble = document.createElement("span");
+      bubble.className = "prop-calendar-bubble";
+      bubble.setAttribute("role", "status");
+      bubble.setAttribute("aria-live", "polite");
+      bubble.setAttribute("aria-atomic", "true");
 
       display.append(monthEl, weekdaysEl, datesEl);
-      el.append(img, display, tools);
+      el.append(img, display, bubble, tools);
       renderCalendarDisplay(el);
+      scheduleCalendarReminder(el);
     } else {
       el.append(img, tools);
     }
