@@ -1,4 +1,4 @@
-const CACHE_NAME = "morningnote-v1";
+const CACHE_NAME = "morningnote-v2";
 const APP_SHELL_URLS = [
   "./",
   "./index.html",

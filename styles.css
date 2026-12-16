@@ -1426,6 +1426,27 @@ body.note-bubbles-visible .note-title-bubble,
   gap: 7px;
 }
 
+.workspace-backup-section {
+  padding: 12px;
+  border: 1px solid rgb(62 75 64 / 24%);
+  border-radius: 7px;
+  background: rgb(105 119 94 / 10%);
+}
+
+.workspace-backup-section h3 {
+  color: #3e4b40;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.workspace-menu-section-description {
+  margin: -2px 0 2px;
+  color: rgb(62 57 42 / 72%);
+  font-family: "Prompt", sans-serif;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .workspace-menu-section h3 {
   margin: 0 0 1px;
   color: rgb(62 57 42 / 58%);
@@ -1488,6 +1509,35 @@ body.note-bubbles-visible .note-title-bubble,
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.7;
+}
+
+.workspace-backup-action {
+  min-height: 54px;
+  background: rgb(255 255 255 / 54%);
+}
+
+.workspace-backup-action > svg {
+  width: 20px;
+  height: 20px;
+  color: #3e4b40;
+}
+
+.workspace-backup-action-copy strong,
+.workspace-backup-action-copy small {
+  display: block;
+  font-family: "Prompt", sans-serif;
+}
+
+.workspace-backup-action-copy strong {
+  color: #383522;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.workspace-backup-action-copy small {
+  margin-top: 2px;
+  color: rgb(62 57 42 / 66%);
+  font-size: 9px;
 }
 
 .workspace-menu-action.is-danger {

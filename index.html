@@ -13,9 +13,9 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="styles.css?v=50" />
+    <link rel="stylesheet" href="styles.css?v=51" />
     <script src="props.js?v=3" defer></script>
-    <script src="app.js?v=23" defer></script>
+    <script src="app.js?v=24" defer></script>
     <script src="decor.js?v=29" defer></script>
   </head>
   <body data-scene="sunset">
@@ -111,6 +111,43 @@
             </span>
           </label>
 
+          <section class="workspace-menu-section workspace-backup-section" aria-label="สำรองและกู้คืนข้อมูล">
+            <h3>สำรอง / กู้คืนข้อมูล</h3>
+            <p class="workspace-menu-section-description">
+              เก็บโน้ต พร็อพ และนัดหมายเป็นไฟล์ เพื่อย้ายเครื่องหรือกู้คืนภายหลัง
+            </p>
+            <button class="workspace-menu-action workspace-backup-action" id="download-workspace-backup" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" />
+              </svg>
+              <span class="workspace-backup-action-copy">
+                <strong>ดาวน์โหลดไฟล์สำรอง</strong>
+                <small>บันทึกข้อมูลปัจจุบันไว้ในเครื่อง</small>
+              </span>
+            </button>
+            <button class="workspace-menu-action workspace-backup-action" id="choose-workspace-backup" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 16V4m0 0L8 8m4-4 4 4M5 17v3h14v-3" />
+              </svg>
+              <span class="workspace-backup-action-copy">
+                <strong>กู้คืนจากไฟล์สำรอง</strong>
+                <small>นำไฟล์เดิมมาแทนข้อมูลปัจจุบัน</small>
+              </span>
+            </button>
+            <input id="workspace-backup-file" type="file" accept=".json,application/json" hidden />
+            <div class="workspace-confirmation" id="restore-confirmation" hidden>
+              <p id="restore-confirmation-message"></p>
+              <div>
+                <button class="workspace-confirm-button" id="confirm-workspace-restore" type="button">
+                  แทนที่ข้อมูลเดิม
+                </button>
+                <button class="workspace-cancel-button" id="cancel-workspace-restore" type="button">
+                  ยกเลิก
+                </button>
+              </div>
+            </div>
+          </section>
+
           <section class="workspace-menu-section" aria-label="เลือกบรรยากาศ">
             <h3>บรรยากาศ</h3>
             <div class="workspace-menu-grid">
@@ -181,34 +218,6 @@
               </svg>
               <span>ติดตั้งแอป Morningnote</span>
             </button>
-          </section>
-
-          <section class="workspace-menu-section" aria-label="สำรองข้อมูล">
-            <h3>สำรองโน้ตและพร็อพ</h3>
-            <button class="workspace-menu-action" id="download-workspace-backup" type="button">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" />
-              </svg>
-              <span>ดาวน์โหลดข้อมูลสำรอง</span>
-            </button>
-            <button class="workspace-menu-action" id="choose-workspace-backup" type="button">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 16V4m0 0L8 8m4-4 4 4M5 17v3h14v-3" />
-              </svg>
-              <span>กู้คืนจากไฟล์สำรอง</span>
-            </button>
-            <input id="workspace-backup-file" type="file" accept=".json,application/json" hidden />
-            <div class="workspace-confirmation" id="restore-confirmation" hidden>
-              <p id="restore-confirmation-message"></p>
-              <div>
-                <button class="workspace-confirm-button" id="confirm-workspace-restore" type="button">
-                  แทนที่ข้อมูลเดิม
-                </button>
-                <button class="workspace-cancel-button" id="cancel-workspace-restore" type="button">
-                  ยกเลิก
-                </button>
-              </div>
-            </div>
           </section>
 
           <section class="workspace-menu-section workspace-menu-danger-section" aria-label="ล้างโต๊ะทำงาน">

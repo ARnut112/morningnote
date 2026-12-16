@@ -610,8 +610,9 @@ async function readWorkspaceBackupFile() {
 
   try {
     pendingWorkspaceBackup = normalizeWorkspaceBackup(JSON.parse(await file.text()));
+    const appointmentCount = Object.keys(pendingWorkspaceBackup.calendarEvents ?? {}).length;
     restoreConfirmationMessage.textContent =
-      `ไฟล์ ${file.name} มี ${pendingWorkspaceBackup.notes.length} โน้ต และ ${pendingWorkspaceBackup.props.length} พร็อพ รวมลิงก์คลิป การกู้คืนจะแทนที่โน้ตและพร็อพเดิม แต่คงตัวจับเวลาและการตั้งค่าไว้`;
+      `ไฟล์ ${file.name} มี ${pendingWorkspaceBackup.notes.length} โน้ต, ${pendingWorkspaceBackup.props.length} พร็อพ และนัดหมาย ${appointmentCount} วัน การกู้คืนจะแทนที่ข้อมูลเหล่านี้ในโต๊ะปัจจุบัน`;
     restoreConfirmation.hidden = false;
     clearConfirmation.hidden = true;
     setWorkspaceMenuStatus("ตรวจสอบไฟล์สำรองแล้ว");
