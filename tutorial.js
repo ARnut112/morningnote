@@ -1,59 +1,132 @@
 (() => {
   const TUTORIAL_SEEN_KEY = "morningnote.tutorial-seen.v1";
 
-  const STEPS = [
-    {
-      target: null,
-      eyebrow: "WELCOME TO MORNINGNOTE",
-      title: "ยินดีต้อนรับสู่ Morningnote ✳",
-      body: "พื้นที่โต๊ะทำงานเล็ก ๆ สำหรับจดโน้ต ตกแต่งพร็อพ และจัดบรรยากาศในแบบของคุณ ข้อมูลทั้งหมดจะถูกเก็บไว้ในเบราว์เซอร์เครื่องนี้อัตโนมัติ",
-      tip: "ใช้เวลาเรียนรู้สั้น ๆ ไม่ถึง 1 นาที",
-    },
-    {
-      target: "#open-workspace-menu",
-      eyebrow: "WORKSPACE MENU",
-      title: "เมนูโต๊ะทำงาน",
-      body: "แตะมุมนี้เพื่อเปลี่ยนบรรยากาศ (ช่วงเย็น, กลางคืน, ฝนตก, คืนซอมบี้), ค้นหาโน้ต, ถ่ายภาพโต๊ะ, สำรอง/กู้คืนไฟล์ข้อมูล หรือเปิดดูวิธีใช้งานอีกครั้งได้ทุกเมื่อ",
-      placement: "bottom",
-    },
-    {
-      target: "#toggle-decor",
-      eyebrow: "PROP DOCK",
-      title: "เพิ่มพร็อพตกแต่งโต๊ะ",
-      body: "กดปุ่ม + เพื่อเปิดคลังพร็อพ เลือกหยิบเครื่องเขียน กระดาษ ของบนโต๊ะ เครื่องดื่ม และของตกแต่งน่ารัก ๆ มาวางบนฉากได้ตามใจเลย",
-      placement: "top",
-    },
-    {
-      target: "#wall-surface",
-      eyebrow: "ARRANGE & ORGANIZE",
-      title: "จัดวาง ลากย้าย และย่อ/ขยาย",
-      body: "ลากพร็อพหรือโน้ตไปวางตรงไหนก็ได้บนผนังและโต๊ะทำงาน คลิกเลือกพร็อพเพื่อย่อ/ขยาย พลิกกลับด้าน หรือดับเบิลคลิกเพื่อนำออกได้",
-      placement: "bottom",
-    },
-    {
-      target: null,
-      eyebrow: "INTERACTIVE PROPS",
-      title: "พร็อพพิเศษที่โต้ตอบได้จริง",
-      body: "ลองหยิบพร็อพเหล่านี้มาวาง แล้วกดใช้งานดูสิ:",
-      features: [
-        { icon: "📝", name: "กระดาษโน้ต / หัวใจ / หน้ายิ้ม", desc: "เขียนบันทึกแล้วปักย่อไว้บนผนัง" },
-        { icon: "⏱️", name: "นาฬิกาดิจิทัล", desc: "เปิดโหมดโฟกัสจับเวลา 25 นาที" },
-        { icon: "📅", name: "ปฏิทินตั้งโต๊ะ", desc: "จดนัดหมายและวันสำคัญประจำวัน" },
-        { icon: "🖥️", name: "จอคอมพิวเตอร์", desc: "วางลิงก์ YouTube เพื่อเล่นบนจอ" },
-        { icon: "🖼️", name: "กรอบรูป", desc: "อัปโหลดรูปและแปลงเป็น Pixel Art" },
+  function isStandalone() {
+    return (
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function isIOS() {
+    const ua = navigator.userAgent || "";
+    const iOSDevice = /iPad|iPhone|iPod/i.test(ua);
+    const iPadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+    return iOSDevice || iPadOS;
+  }
+
+  function isAndroid() {
+    return /Android/i.test(navigator.userAgent || "");
+  }
+
+  function isMobileOrTablet() {
+    return isIOS() || isAndroid() || window.matchMedia("(pointer: coarse)").matches;
+  }
+
+  function detectDefaultPlatform() {
+    if (isIOS()) return "ios";
+    return "android";
+  }
+
+  const INSTALL_GUIDES = {
+    ios: {
+      label: "iPhone / iPad",
+      note: "เปิดด้วย Safari แล้วทำตามขั้นตอนด้านล่างเพื่อใช้งานแบบเต็มหน้าจอ",
+      steps: [
+        { num: "1", title: "กดปุ่มแชร์ (Share)", desc: "ไอคอนสี่เหลี่ยมมีลูกศรชี้ขึ้น (บนแถบเครื่องมือ Safari)" },
+        { num: "2", title: "เลือก \"เพิ่มไปยังหน้าจอโฮม\"", desc: "หรือ \"Add to Home Screen\" ในรายการที่เด้งขึ้นมา" },
+        { num: "3", title: "กด \"เพิ่ม\" (Add) มุมขวาบน", desc: "เปิด Morningnote จากไอคอนบนหน้าจอโฮมเพื่อแสดงผลเต็มจอ" },
       ],
     },
-    {
+    android: {
+      label: "Android / Chrome",
+      note: "ติดตั้งได้จากในเมนูโต๊ะทำงานของแอปโดยตรง เพื่อใช้งานแบบเต็มหน้าจอ",
+      steps: [
+        { num: "1", title: "เปิดเมนูโต๊ะทำงาน (มุมซ้ายบน)", desc: "แตะโลโก้ Morningnote ด้านบนซ้ายเพื่อเปิดเมนู" },
+        { num: "2", title: "กด \"ติดตั้งแอป Morningnote\"", desc: "หากไม่พบปุ่ม ให้แตะเมนู ⋮ ของเบราว์เซอร์ แล้วเลือก \"ติดตั้งแอป\" หรือ \"เพิ่มลงหน้าจอหลัก\"" },
+        { num: "3", title: "ยืนยันการติดตั้ง", desc: "เปิด Morningnote จากหน้าจอโฮม เพื่อแสดงผลเต็มหน้าจอและใช้งานสะดวกขึ้น" },
+      ],
+    },
+  };
+
+  function buildSteps() {
+    const mobile = isMobileOrTablet();
+    const standalone = isStandalone();
+    const steps = [
+      {
+        target: null,
+        eyebrow: "WELCOME TO MORNINGNOTE",
+        title: mobile ? "ยินดีต้อนรับสู่ Morningnote ✳" : "ยินดีต้อนรับสู่ Morningnote ✳",
+        body: mobile
+          ? "พื้นที่โต๊ะทำงานเล็ก ๆ สำหรับจดโน้ตและตกแต่งพร็อพบนมือถือ/iPad แนะนำให้หมุนหน้าจอเป็นแนวนอนเพื่อจัดวางได้สะดวก ข้อมูลทั้งหมดเก็บไว้ในเครื่องนี้อัตโนมัติ"
+          : "พื้นที่โต๊ะทำงานเล็ก ๆ สำหรับจดโน้ต ตกแต่งพร็อพ และจัดบรรยากาศในแบบของคุณ ข้อมูลทั้งหมดจะถูกเก็บไว้ในเบราว์เซอร์เครื่องนี้อัตโนมัติ",
+        tip: mobile ? "ใช้เวลาเรียนรู้สั้น ๆ ไม่ถึง 1 นาที" : "ใช้เวลาเรียนรู้สั้น ๆ ไม่ถึง 1 นาที",
+      },
+      {
+        target: "#open-workspace-menu",
+        eyebrow: "WORKSPACE MENU",
+        title: "เมนูโต๊ะทำงาน",
+        body: "แตะมุมนี้เพื่อเปลี่ยนบรรยากาศ (ช่วงเย็น, กลางคืน, ฝนตก, คืนซอมบี้), ค้นหาโน้ต, ถ่ายภาพโต๊ะ, สำรอง/กู้คืนไฟล์ข้อมูล, ติดตั้งแอปเต็มจอ หรือเปิดดูวิธีใช้งานอีกครั้งได้ทุกเมื่อ",
+        placement: "bottom",
+      },
+      {
+        target: "#toggle-decor",
+        eyebrow: "PROP DOCK",
+        title: "เพิ่มพร็อพตกแต่งโต๊ะ",
+        body: "กดปุ่ม + เพื่อเปิดคลังพร็อพ เลือกหยิบเครื่องเขียน กระดาษ ของบนโต๊ะ เครื่องดื่ม และของตกแต่งน่ารัก ๆ มาวางบนฉากได้ตามใจเลย",
+        placement: "top",
+      },
+      {
+        target: "#wall-surface",
+        eyebrow: "ARRANGE & ORGANIZE",
+        title: "จัดวาง ลากย้าย และย่อ/ขยาย",
+        body: "ลากพร็อพหรือโน้ตไปวางตรงไหนก็ได้บนผนังและโต๊ะทำงาน แตะเลือกพร็อพเพื่อย่อ/ขยาย พลิกกลับด้าน หรือดับเบิลคลิก/แตะซ้ำตามปุ่มควบคุมเพื่อนำออกได้",
+        placement: "bottom",
+      },
+      {
+        target: null,
+        eyebrow: "INTERACTIVE PROPS",
+        title: "พร็อพพิเศษที่โต้ตอบได้จริง",
+        body: "ลองหยิบพร็อพเหล่านี้มาวาง แล้วกดใช้งานดูสิ:",
+        features: [
+          { icon: "📝", name: "กระดาษโน้ต / หัวใจ / หน้ายิ้ม", desc: "เขียนบันทึกแล้วปักย่อไว้บนผนัง" },
+          { icon: "⏱️", name: "นาฬิกาดิจิทัล", desc: "เปิดโหมดโฟกัสจับเวลา 25 นาที" },
+          { icon: "📅", name: "ปฏิทินตั้งโต๊ะ", desc: "จดนัดหมายและวันสำคัญประจำวัน" },
+          { icon: "🖥️", name: "จอคอมพิวเตอร์", desc: "วางลิงก์ YouTube เพื่อเล่นบนจอ" },
+          { icon: "🖼️", name: "กรอบรูป", desc: "อัปโหลดรูปและแปลงเป็น Pixel Art" },
+        ],
+      },
+    ];
+
+    if (mobile && !standalone) {
+      steps.push({
+        target: null,
+        eyebrow: "FULLSCREEN APP",
+        title: "ติดตั้งแอปเพื่อแสดงผลเต็มจอ 📲",
+        body: "ติดตั้ง Morningnote ลงหน้าจอโฮมของมือถือหรือ iPad เพื่อให้ไม่มีแถบเบราว์เซอร์บังโต๊ะทำงาน:",
+        installGuide: true,
+      });
+    }
+
+    steps.push({
       target: null,
       eyebrow: "ALL SET!",
       title: "พร้อมเริ่มจัดโต๊ะทำงานแล้ว!",
-      body: "ทุกอย่างพร้อมแล้ว ลองเพิ่มพร็อพชิ้นแรกหรือจดโน้ตใบแรกได้เลย หากอยากทบทวนอีกครั้ง กดปุ่ม \"วิธีใช้งาน\" ในเมนูโต๊ะทำงานได้ตลอดเวลา",
+      body: standalone
+        ? "คุณใช้งานแบบเต็มหน้าจออยู่แล้ว ลองเพิ่มพร็อพชิ้นแรกหรือจดโน้ตใบแรกได้เลย หากอยากทบทวนอีกครั้ง กดปุ่ม \"วิธีใช้งาน\" ในเมนูโต๊ะทำงานได้ตลอดเวลา"
+        : "ทุกอย่างพร้อมแล้ว ลองเพิ่มพร็อพชิ้นแรกหรือจดโน้ตใบแรกได้เลย หากอยากดูวิธีใช้งานหรือวิธีติดตั้งแอปเต็มจอ กดได้จากเมนูโต๊ะทำงานตลอดเวลา",
       tip: "เคล็ดลับ: แนะนำให้ดาวน์โหลดไฟล์สำรองเป็นระยะหากต้องการย้ายเครื่อง",
-    },
-  ];
+    });
+
+    return steps;
+  }
 
   let active = false;
+  let mode = "tour"; // "tour" | "install"
+  let activeSteps = [];
   let currentIndex = 0;
+  let activeInstallPlatform = detectDefaultPlatform();
   let returnFocusEl = null;
   let overlay = null;
   let spotlight = null;
@@ -64,6 +137,7 @@
   let extraEl = null;
   let progressEl = null;
   let stepCountEl = null;
+  let progressWrapEl = null;
   let backBtn = null;
   let skipBtn = null;
   let nextBtn = null;
@@ -113,7 +187,7 @@
       <p class="tutorial-body" id="tutorial-body"></p>
       <div class="tutorial-extra" id="tutorial-extra"></div>
       <div class="tutorial-footer">
-        <div class="tutorial-progress-wrap">
+        <div class="tutorial-progress-wrap" id="tutorial-progress-wrap">
           <div class="tutorial-dots" id="tutorial-dots" aria-hidden="true"></div>
           <span class="tutorial-step-count" id="tutorial-step-count"></span>
         </div>
@@ -132,18 +206,19 @@
     titleEl = card.querySelector("#tutorial-title");
     bodyEl = card.querySelector("#tutorial-body");
     extraEl = card.querySelector("#tutorial-extra");
+    progressWrapEl = card.querySelector("#tutorial-progress-wrap");
     progressEl = card.querySelector("#tutorial-dots");
     stepCountEl = card.querySelector("#tutorial-step-count");
     backBtn = card.querySelector("#tutorial-back");
     skipBtn = card.querySelector("#tutorial-skip");
     nextBtn = card.querySelector("#tutorial-next");
 
-    card.querySelector("#tutorial-close").addEventListener("click", () => finish(true));
-    skipBtn.addEventListener("click", () => finish(true));
+    card.querySelector("#tutorial-close").addEventListener("click", () => finish(mode === "tour"));
+    skipBtn.addEventListener("click", () => finish(mode === "tour"));
     backBtn.addEventListener("click", () => goTo(currentIndex - 1));
     nextBtn.addEventListener("click", () => {
-      if (currentIndex >= STEPS.length - 1) {
-        finish(true);
+      if (mode === "install" || currentIndex >= activeSteps.length - 1) {
+        finish(mode === "tour");
       } else {
         goTo(currentIndex + 1);
       }
@@ -151,10 +226,10 @@
 
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay || event.target === spotlight) {
-        if (currentIndex < STEPS.length - 1) {
-          goTo(currentIndex + 1);
+        if (mode === "install" || currentIndex >= activeSteps.length - 1) {
+          finish(mode === "tour");
         } else {
-          finish(true);
+          goTo(currentIndex + 1);
         }
       }
     });
@@ -170,7 +245,7 @@
     const targetEl = step.target ? document.querySelector(step.target) : null;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const margin = 16;
+    const margin = 14;
 
     if (!isElementVisible(targetEl)) {
       spotlight.classList.add("is-hidden");
@@ -195,10 +270,9 @@
     spotlight.style.width = `${Math.max(24, spotWidth)}px`;
     spotlight.style.height = `${Math.max(24, spotHeight)}px`;
 
-    // Measure card size after content update.
     card.style.transform = "none";
     const cardRect = card.getBoundingClientRect();
-    const gap = 16;
+    const gap = 14;
 
     let left = spotLeft + spotWidth / 2 - cardRect.width / 2;
     let top;
@@ -226,14 +300,65 @@
     card.style.top = `${top}px`;
   }
 
+  function renderInstallGuideContent(container) {
+    const tabs = document.createElement("div");
+    tabs.className = "tutorial-platform-tabs";
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "เลือกอุปกรณ์ที่ใช้งาน");
+
+    for (const key of ["ios", "android"]) {
+      const info = INSTALL_GUIDES[key];
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "tutorial-platform-tab";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(activeInstallPlatform === key));
+      if (activeInstallPlatform === key) tab.classList.add("is-active");
+      tab.textContent = info.label;
+      tab.addEventListener("click", () => {
+        activeInstallPlatform = key;
+        renderStep();
+      });
+      tabs.appendChild(tab);
+    }
+
+    const currentGuide = INSTALL_GUIDES[activeInstallPlatform];
+    const list = document.createElement("ol");
+    list.className = "tutorial-install-steps";
+    for (const item of currentGuide.steps) {
+      const li = document.createElement("li");
+      const badge = document.createElement("span");
+      badge.className = "tutorial-step-badge";
+      badge.setAttribute("aria-hidden", "true");
+      badge.textContent = item.num;
+      const copy = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = item.title;
+      const desc = document.createElement("span");
+      desc.textContent = item.desc;
+      copy.append(strong, desc);
+      li.append(badge, copy);
+      list.appendChild(li);
+    }
+
+    const note = document.createElement("p");
+    note.className = "tutorial-tip";
+    note.textContent = currentGuide.note;
+
+    container.append(tabs, list, note);
+  }
+
   function renderStep() {
-    const step = STEPS[currentIndex];
+    const step = activeSteps[currentIndex];
     eyebrowEl.textContent = step.eyebrow;
     titleEl.textContent = step.title;
     bodyEl.textContent = step.body;
 
     extraEl.innerHTML = "";
-    if (Array.isArray(step.features) && step.features.length > 0) {
+    if (step.installGuide) {
+      renderInstallGuideContent(extraEl);
+      extraEl.hidden = false;
+    } else if (Array.isArray(step.features) && step.features.length > 0) {
       const list = document.createElement("ul");
       list.className = "tutorial-feature-list";
       for (const item of step.features) {
@@ -263,27 +388,35 @@
       extraEl.hidden = true;
     }
 
-    progressEl.innerHTML = "";
-    STEPS.forEach((_, idx) => {
-      const dot = document.createElement("span");
-      dot.className = "tutorial-dot";
-      if (idx === currentIndex) dot.classList.add("is-active");
-      else if (idx < currentIndex) dot.classList.add("is-done");
-      progressEl.appendChild(dot);
-    });
-    stepCountEl.textContent = `${currentIndex + 1} / ${STEPS.length}`;
+    if (mode === "install") {
+      progressWrapEl.hidden = true;
+      backBtn.hidden = true;
+      skipBtn.hidden = true;
+      nextBtn.textContent = "เข้าใจแล้ว";
+    } else {
+      progressWrapEl.hidden = false;
+      progressEl.innerHTML = "";
+      activeSteps.forEach((_, idx) => {
+        const dot = document.createElement("span");
+        dot.className = "tutorial-dot";
+        if (idx === currentIndex) dot.classList.add("is-active");
+        else if (idx < currentIndex) dot.classList.add("is-done");
+        progressEl.appendChild(dot);
+      });
+      stepCountEl.textContent = `${currentIndex + 1} / ${activeSteps.length}`;
 
-    const isFirst = currentIndex === 0;
-    const isLast = currentIndex === STEPS.length - 1;
-    backBtn.hidden = isFirst;
-    skipBtn.hidden = isLast;
-    nextBtn.textContent = isLast ? "เริ่มใช้งานเลย!" : "ถัดไป";
+      const isFirst = currentIndex === 0;
+      const isLast = currentIndex === activeSteps.length - 1;
+      backBtn.hidden = isFirst;
+      skipBtn.hidden = isLast;
+      nextBtn.textContent = isLast ? "เริ่มใช้งานเลย!" : "ถัดไป";
+    }
 
     requestAnimationFrame(() => positionStep(step));
   }
 
   function goTo(index) {
-    if (index < 0 || index >= STEPS.length) return;
+    if (index < 0 || index >= activeSteps.length) return;
     currentIndex = index;
     renderStep();
   }
@@ -292,12 +425,12 @@
     if (!active) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      finish(true);
+      finish(mode === "tour");
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
-      if (currentIndex < STEPS.length - 1) goTo(currentIndex + 1);
-      else finish(true);
-    } else if (event.key === "ArrowLeft") {
+      if (mode === "install" || currentIndex >= activeSteps.length - 1) finish(mode === "tour");
+      else goTo(currentIndex + 1);
+    } else if (event.key === "ArrowLeft" && mode === "tour") {
       event.preventDefault();
       if (currentIndex > 0) goTo(currentIndex - 1);
     }
@@ -305,10 +438,10 @@
 
   function handleViewportChange() {
     if (!active) return;
-    positionStep(STEPS[currentIndex]);
+    positionStep(activeSteps[currentIndex]);
   }
 
-  function start() {
+  function openWithSteps(steps, nextMode) {
     const menuDialog = document.querySelector("#workspace-menu-dialog");
     if (menuDialog?.open) {
       menuDialog.close();
@@ -316,6 +449,8 @@
 
     ensureElements();
     returnFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    mode = nextMode;
+    activeSteps = steps;
     active = true;
     currentIndex = 0;
     overlay.hidden = false;
@@ -326,6 +461,31 @@
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("resize", handleViewportChange);
     window.addEventListener("scroll", handleViewportChange, true);
+  }
+
+  function start() {
+    openWithSteps(buildSteps(), "tour");
+  }
+
+  function openInstallGuide() {
+    activeInstallPlatform = detectDefaultPlatform();
+    const standalone = isStandalone();
+    openWithSteps(
+      [
+        {
+          target: null,
+          eyebrow: "FULLSCREEN ON MOBILE & IPAD",
+          title: standalone
+            ? "กำลังใช้งานแบบเต็มหน้าจออยู่แล้ว ✓"
+            : "ติดตั้งแอปเพื่อใช้งานเต็มหน้าจอ 📲",
+          body: standalone
+            ? "คุณเปิด Morningnote จากหน้าจอโฮมแบบเต็มหน้าจอเรียบร้อยแล้ว หากต้องการติดตั้งบนเครื่องอื่น สามารถเลือกดูขั้นตอนด้านล่างได้"
+            : "ติดตั้ง Morningnote ลงหน้าจอโฮมของมือถือหรือ iPad เพื่อให้แสดงผลเต็มหน้าจอและเข้าใช้งานได้เหมือนแอปทั่วไป",
+          installGuide: true,
+        },
+      ],
+      "install",
+    );
   }
 
   function finish(saveSeen = true) {
@@ -356,13 +516,22 @@
   function init() {
     const openTutorialBtn = document.querySelector("#open-tutorial");
     if (openTutorialBtn) {
-      openTutorialBtn.addEventListener("click", () => {
-        start();
-      });
+      openTutorialBtn.addEventListener("click", start);
     }
 
-    // Show tutorial automatically on first visit when no dialog is open
-    // and the device is not showing the portrait orientation prompt.
+    const openInstallGuideBtn = document.querySelector("#open-install-guide");
+    if (openInstallGuideBtn) {
+      if (isStandalone()) {
+        openInstallGuideBtn.hidden = true;
+      } else {
+        openInstallGuideBtn.addEventListener("click", openInstallGuide);
+      }
+    }
+
+    window.addEventListener("appinstalled", () => {
+      if (openInstallGuideBtn) openInstallGuideBtn.hidden = true;
+    });
+
     if (!hasSeenTutorial()) {
       const hasOpenDialog = document.querySelector("dialog[open]");
       const isPortraitPrompt = window.matchMedia(
@@ -378,7 +547,12 @@
     }
   }
 
-  window.MorningnoteTutorial = { start, close: () => finish(false), reset };
+  window.MorningnoteTutorial = {
+    start,
+    openInstallGuide,
+    close: () => finish(false),
+    reset,
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init, { once: true });

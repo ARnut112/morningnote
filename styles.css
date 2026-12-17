@@ -3419,10 +3419,118 @@ body.note-bubbles-visible .note-title-bubble,
   background: #3f5242;
 }
 
+.tutorial-platform-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.tutorial-platform-tab {
+  padding: 7px 10px;
+  border: 1px solid rgb(72 62 44 / 18%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 55%);
+  color: #51493d;
+  cursor: pointer;
+  font-family: "Prompt", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.tutorial-platform-tab.is-active {
+  border-color: #4e6351;
+  background: #4e6351;
+  color: #fffdf6;
+}
+
+.tutorial-platform-tab:focus-visible {
+  outline: 2px solid #4e6351;
+  outline-offset: 2px;
+}
+
+.tutorial-install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.tutorial-install-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgb(72 62 44 / 12%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 62%);
+}
+
+.tutorial-step-badge {
+  flex: 0 0 auto;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  place-items: center;
+  border-radius: 999px;
+  background: #4e6351;
+  color: #fffdf6;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tutorial-install-steps strong,
+.tutorial-install-steps span {
+  display: block;
+}
+
+.tutorial-install-steps strong {
+  color: #342f22;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.tutorial-install-steps span {
+  color: #675f4d;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.tutorial-progress-wrap[hidden] {
+  display: none;
+}
+
+@media (max-height: 520px) {
+  .tutorial-card {
+    width: min(460px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    max-height: calc(100svh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 13px 15px 12px;
+  }
+
+  .tutorial-title {
+    font-size: 15px;
+  }
+
+  .tutorial-body {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .tutorial-footer {
+    margin-top: 11px;
+    padding-top: 9px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tutorial-spotlight,
   .tutorial-card,
-  .tutorial-dot {
+  .tutorial-dot,
+  .tutorial-platform-tab {
     transition: none;
   }
 }
