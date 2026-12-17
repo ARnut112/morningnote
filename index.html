@@ -13,10 +13,11 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="styles.css?v=52" />
+    <link rel="stylesheet" href="styles.css?v=54" />
     <script src="props.js?v=3" defer></script>
     <script src="app.js?v=24" defer></script>
     <script src="decor.js?v=30" defer></script>
+    <script src="tutorial.js?v=2" defer></script>
   </head>
   <body data-scene="sunset">
     <header class="toolbar">
@@ -212,6 +213,14 @@
                 <span>ถ่ายภาพโต๊ะ</span>
               </button>
             </div>
+            <button class="workspace-menu-action" id="open-tutorial" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.8c0 1.6-2.5 2-2.5 3.6" />
+                <circle cx="12" cy="17" r="0.7" fill="currentColor" stroke="none" />
+              </svg>
+              <span>วิธีใช้งาน (คู่มือเริ่มต้น)</span>
+            </button>
             <button class="workspace-menu-action" id="install-pwa-button" type="button" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 4v10m0 0 4-4m-4 4-4-4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
