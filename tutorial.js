@@ -32,22 +32,30 @@
   const INSTALL_GUIDES = {
     ios: {
       label: "iPhone / iPad",
-      note: "เปิดด้วย Safari แล้วทำตามขั้นตอนด้านล่างเพื่อใช้งานแบบเต็มหน้าจอ",
+      note: "iPhone/iPad ไม่ใช้ไฟล์ APK ให้เปิดเว็บ https:// ใน Safari แล้วเพิ่มไปยังหน้าจอโฮม",
       steps: [
-        { num: "1", title: "กดปุ่มแชร์ (Share)", desc: "ไอคอนสี่เหลี่ยมมีลูกศรชี้ขึ้น (บนแถบเครื่องมือ Safari)" },
-        { num: "2", title: "เลือก \"เพิ่มไปยังหน้าจอโฮม\"", desc: "หรือ \"Add to Home Screen\" ในรายการที่เด้งขึ้นมา" },
-        { num: "3", title: "กด \"เพิ่ม\" (Add) มุมขวาบน", desc: "เปิด Morningnote จากไอคอนบนหน้าจอโฮมเพื่อแสดงผลเต็มจอ" },
+        { num: "1", title: "กดปุ่มแชร์ (Share)", desc: "ไอคอนสี่เหลี่ยมมีลูกศรชี้ขึ้น บนแถบเครื่องมือ Safari", illustration: "ios-share" },
+        { num: "2", title: "เลือก \"เพิ่มไปยังหน้าจอโฮม\"", desc: "หรือ \"Add to Home Screen\" ในรายการที่เด้งขึ้นมา", illustration: "ios-home-screen" },
+        { num: "3", title: "กด \"เพิ่ม\" (Add)", desc: "เปิด Morningnote จากไอคอนบนหน้าจอโฮมเพื่อใช้งานเต็มจอ", illustration: "ios-add" },
       ],
     },
     android: {
       label: "Android / Chrome",
-      note: "ติดตั้งได้จากในเมนูโต๊ะทำงานของแอปโดยตรง เพื่อใช้งานแบบเต็มหน้าจอ",
+      note: "เปิดเว็บไซต์ผ่าน https:// ใน Chrome แล้วติดตั้งจากเมนูโต๊ะทำงาน เพื่อใช้งานแบบเต็มหน้าจอ",
       steps: [
-        { num: "1", title: "เปิดเมนูโต๊ะทำงาน (มุมซ้ายบน)", desc: "แตะโลโก้ Morningnote ด้านบนซ้ายเพื่อเปิดเมนู" },
-        { num: "2", title: "กด \"ติดตั้งแอป Morningnote\"", desc: "หากไม่พบปุ่ม ให้แตะเมนู ⋮ ของเบราว์เซอร์ แล้วเลือก \"ติดตั้งแอป\" หรือ \"เพิ่มลงหน้าจอหลัก\"" },
-        { num: "3", title: "ยืนยันการติดตั้ง", desc: "เปิด Morningnote จากหน้าจอโฮม เพื่อแสดงผลเต็มหน้าจอและใช้งานสะดวกขึ้น" },
+        { num: "1", title: "เปิดเมนูโต๊ะทำงาน (มุมซ้ายบน)", desc: "แตะโลโก้ Morningnote ด้านบนซ้ายเพื่อเปิดเมนู", illustration: "android-menu" },
+        { num: "2", title: "กด \"ติดตั้งแอป Morningnote\"", desc: "หากไม่พบปุ่ม ให้แตะเมนู ⋮ ของ Chrome แล้วเลือก \"ติดตั้งแอป\" หรือ \"เพิ่มลงหน้าจอหลัก\"", illustration: "android-install" },
+        { num: "3", title: "ยืนยันการติดตั้ง", desc: "เปิด Morningnote จากหน้าจอโฮม เพื่อแสดงผลเต็มจอ", illustration: "android-confirm" },
       ],
     },
+  };
+  const INSTALL_ILLUSTRATIONS = {
+    "ios-share": { surface: "Safari", context: "morningnote.app", target: "แชร์เว็บไซต์", icon: "↑", hint: "แตะปุ่มแชร์" },
+    "ios-home-screen": { surface: "เมนูแชร์ iPhone / iPad", context: "ตัวเลือก", target: "เพิ่มไปยังหน้าจอโฮม", icon: "⌂", hint: "เลือกเมนูนี้" },
+    "ios-add": { surface: "เพิ่มไปยังหน้าจอโฮม", context: "Morningnote", target: "เพิ่ม", icon: "+", hint: "กดเพิ่ม" },
+    "android-menu": { surface: "เมนู Morningnote", context: "มุมซ้ายบน", target: "โลโก้ Morningnote", icon: "✳", hint: "แตะโลโก้" },
+    "android-install": { surface: "เมนูติดตั้ง", context: "Chrome", target: "ติดตั้งแอป", icon: "↓", hint: "เลือกติดตั้งแอป" },
+    "android-confirm": { surface: "ยืนยันการติดตั้ง", context: "Morningnote", target: "ติดตั้ง", icon: "↓", hint: "ยืนยัน" },
   };
 
   function buildSteps() {
@@ -59,7 +67,9 @@
         eyebrow: "WELCOME TO MORNINGNOTE",
         title: mobile ? "ยินดีต้อนรับสู่ Morningnote ✳" : "ยินดีต้อนรับสู่ Morningnote ✳",
         body: mobile
-          ? "พื้นที่โต๊ะทำงานเล็ก ๆ สำหรับจดโน้ตและตกแต่งพร็อพบนมือถือ/iPad แนะนำให้หมุนหน้าจอเป็นแนวนอนเพื่อจัดวางได้สะดวก ข้อมูลทั้งหมดเก็บไว้ในเครื่องนี้อัตโนมัติ"
+          ? standalone
+            ? "บนมือถือ/iPad แนะนำให้หมุนหน้าจอเป็นแนวนอนเพื่อเห็นโต๊ะได้เต็มขึ้น คุณเปิดจากไอคอนหน้าจอโฮม จึงใช้งานแบบเต็มจอโดยไม่มีแถบเบราว์เซอร์ ข้อมูลเก็บไว้ในเครื่องนี้อัตโนมัติ"
+            : "บนมือถือ/iPad แนะนำให้หมุนหน้าจอเป็นแนวนอนเพื่อเห็นโต๊ะได้เต็มขึ้น หากติดตั้ง Morningnote ไว้หน้าจอโฮมแล้ว ให้เปิดจากไอคอนเพื่อใช้งานเต็มจอและซ่อนแถบเบราว์เซอร์ ข้อมูลเก็บไว้ในเครื่องนี้อัตโนมัติ"
           : "พื้นที่โต๊ะทำงานเล็ก ๆ สำหรับจดโน้ต ตกแต่งพร็อพ และจัดบรรยากาศในแบบของคุณ ข้อมูลทั้งหมดจะถูกเก็บไว้ในเบราว์เซอร์เครื่องนี้อัตโนมัติ",
         tip: mobile ? "ใช้เวลาเรียนรู้สั้น ๆ ไม่ถึง 1 นาที" : "ใช้เวลาเรียนรู้สั้น ๆ ไม่ถึง 1 นาที",
       },
@@ -337,6 +347,8 @@
       const desc = document.createElement("span");
       desc.textContent = item.desc;
       copy.append(strong, desc);
+      const illustration = createInstallIllustration(item.illustration);
+      if (illustration) copy.appendChild(illustration);
       li.append(badge, copy);
       list.appendChild(li);
     }
@@ -346,6 +358,39 @@
     note.textContent = currentGuide.note;
 
     container.append(tabs, list, note);
+  }
+
+  function createInstallIllustration(id) {
+    const illustration = INSTALL_ILLUSTRATIONS[id];
+    if (!illustration) return null;
+
+    const figure = document.createElement("figure");
+    figure.className = "tutorial-install-illustration";
+    figure.setAttribute(
+      "aria-label",
+      `ภาพตัวอย่าง ${illustration.surface}: ${illustration.hint}`,
+    );
+    figure.setAttribute("role", "img");
+
+    const surface = document.createElement("span");
+    surface.className = "tutorial-install-illustration-surface";
+    surface.textContent = `ตัวอย่างหน้าจอ · ${illustration.surface}`;
+    const context = document.createElement("span");
+    context.className = "tutorial-install-illustration-context";
+    context.textContent = illustration.context;
+    const target = document.createElement("span");
+    target.className = "tutorial-install-illustration-target";
+    const icon = document.createElement("span");
+    icon.className = "tutorial-install-illustration-icon";
+    icon.textContent = illustration.icon;
+    const targetText = document.createElement("span");
+    targetText.textContent = illustration.target;
+    target.append(icon, targetText);
+    const hint = document.createElement("figcaption");
+    hint.className = "tutorial-install-illustration-hint";
+    hint.textContent = `↓ ${illustration.hint}`;
+    figure.append(surface, context, target, hint);
+    return figure;
   }
 
   function renderStep() {
@@ -534,10 +579,7 @@
 
     if (!hasSeenTutorial()) {
       const hasOpenDialog = document.querySelector("dialog[open]");
-      const isPortraitPrompt = window.matchMedia(
-        "(max-width: 950px) and (orientation: portrait) and (pointer: coarse)",
-      ).matches;
-      if (!hasOpenDialog && !isPortraitPrompt) {
+      if (!hasOpenDialog) {
         window.setTimeout(() => {
           if (!document.querySelector("dialog[open]") && !hasSeenTutorial()) {
             start();
