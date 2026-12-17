@@ -76,13 +76,13 @@
 
   const catalog = new Map(PROP_CATALOG.map((d) => [d.id, d]));
   const compactLandscape = window.matchMedia(
-    "(orientation: landscape) and (max-width: 950px) and (max-height: 600px)",
+    "(orientation: landscape) and (max-width: 950px) and (max-height: 600px) and (pointer: coarse)",
   );
   const compactWorkspace = window.matchMedia(
-    "(max-width: 950px) and (orientation: portrait), (orientation: landscape) and (max-width: 950px) and (max-height: 600px)",
+    "(max-width: 950px) and (orientation: portrait) and (pointer: coarse), (orientation: landscape) and (max-width: 950px) and (max-height: 600px) and (pointer: coarse)",
   );
   const compactPortrait = window.matchMedia(
-    "(max-width: 950px) and (orientation: portrait)",
+    "(max-width: 950px) and (orientation: portrait) and (pointer: coarse)",
   );
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const frameCache = new Map();
@@ -491,11 +491,7 @@
     }
 
     if (compactPortrait.matches) {
-      const sideRailSpace = scene.clientWidth <= 700 ? 56 : 78;
-      return {
-        left: sideRailSpace,
-        right: Math.max(sideRailSpace, scene.clientWidth - sideRailSpace),
-      };
+      return { left: 0, right: scene.clientWidth };
     }
 
     const artworkWidth = Math.min(scene.clientWidth, scene.clientHeight * (16 / 9));
@@ -503,19 +499,29 @@
     return { left, right: left + artworkWidth };
   }
 
+  function syncSceneClipBounds() {
+    if (!compactLandscape.matches) {
+      scene.style.setProperty("--scene-art-inset-x", "0px");
+      return;
+    }
+    const artworkWidth = Math.min(scene.clientWidth, scene.clientHeight * (16 / 9));
+    const insetX = Math.max(0, (scene.clientWidth - artworkWidth) / 2);
+    scene.style.setProperty("--scene-art-inset-x", `${insetX}px`);
+  }
+
   function clampProp(p) {
     const { w, h } = sizeOf(p);
+    const visibleWidth = Math.min(MIN_VISIBLE, Math.max(8, Math.round(w * 0.25)));
+    const visibleHeight = Math.min(MIN_VISIBLE, Math.max(8, Math.round(h * 0.25)));
     if (!compactWorkspace.matches) {
-      const visibleWidth = Math.min(MIN_VISIBLE, Math.max(8, Math.round(w * 0.25)));
-      const visibleHeight = Math.min(MIN_VISIBLE, Math.max(8, Math.round(h * 0.25)));
       p.x = clamp(p.x, visibleWidth - w, scene.clientWidth - visibleWidth);
       p.y = clamp(p.y, visibleHeight - h, scene.clientHeight - visibleHeight);
       return;
     }
 
     const bounds = propBounds();
-    p.x = clamp(p.x, bounds.left, Math.max(bounds.left, bounds.right - w));
-    p.y = clamp(p.y, 0, Math.max(0, scene.clientHeight - h));
+    p.x = clamp(p.x, bounds.left + visibleWidth - w, bounds.right - visibleWidth);
+    p.y = clamp(p.y, visibleHeight - h, scene.clientHeight - visibleHeight);
   }
 
   function apply(p, el) {
@@ -1449,6 +1455,7 @@
   });
 
   window.addEventListener("resize", () => {
+    syncSceneClipBounds();
     props.forEach((p) => {
       clampProp(p);
       const el = elementFor(p.id);
@@ -1457,6 +1464,7 @@
     save();
   });
 
+  syncSceneClipBounds();
   renderTabs();
   renderItems();
   renderProps();
