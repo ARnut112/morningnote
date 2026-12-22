@@ -165,6 +165,8 @@
   const closeBtn = document.querySelector("#dock-close");
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
   const minScale = () => MIN_SCALE;
+  const isLayoutLocked = () => document.body.classList.contains("is-layout-locked");
+  const isPropLocked = (p) => Boolean(p?.locked) || isLayoutLocked();
   let focusTimerDisplay = null;
   let clockDisplayTimeout = 0;
   let calendarRefreshTimeout = 0;
@@ -476,6 +478,7 @@
           s: clamp(p.s, minScale(), MAX_SCALE),
           z: Math.max(1, Math.floor(p.z)),
           flip: p.flip === true,
+          locked: p.locked === true,
           videoUrl,
           videoId,
           photoDataUrl,
@@ -582,9 +585,22 @@
     el.style.height = `${h}px`;
     el.style.zIndex = String(p.z);
     el.classList.toggle("is-flipped", p.flip);
+    el.classList.toggle("is-locked", p.locked === true);
     el.classList.toggle("tools-below", p.y < 48);
+    const lockBtn = el.querySelector('[data-action="lock"]');
+    if (lockBtn) {
+      lockBtn.textContent = p.locked ? "🔒" : "🔓";
+      lockBtn.setAttribute("aria-pressed", String(p.locked === true));
+      lockBtn.title = p.locked ? "ปลดล็อกตำแหน่งพร็อพ" : "ล็อกตำแหน่งพร็อพ";
+      lockBtn.setAttribute("aria-label", lockBtn.title);
+    }
+    el.querySelectorAll(
+      '[data-action="flip"], [data-action="smaller"], [data-action="larger"], [data-action="delete"]',
+    ).forEach((btn) => {
+      btn.disabled = p.locked === true;
+    });
     const bounds = propBounds();
-    const toolsHalfWidth = 96;
+    const toolsHalfWidth = 128;
     const propCenterX = p.x + w / 2;
     const minCenter = bounds.left + toolsHalfWidth;
     const maxCenter = bounds.right - toolsHalfWidth;
@@ -716,6 +732,8 @@
       (def.id === "photo-frame"
         ? '<button type="button" data-action="photo" title="เปลี่ยนรูปในกรอบรูป" aria-label="เปลี่ยนรูปในกรอบรูป">🖼</button>'
         : "") +
+      '<button type="button" data-action="back" title="ส่งไปด้านหลัง" aria-label="ส่งไปด้านหลัง">↓</button>' +
+      '<button type="button" data-action="lock" title="ล็อกตำแหน่งพร็อพ" aria-label="ล็อกตำแหน่งพร็อพ" aria-pressed="false">🔓</button>' +
       '<button type="button" data-action="flip" title="พลิกซ้าย-ขวา" aria-label="พลิกซ้าย-ขวา">⇋</button>' +
       '<button type="button" data-action="smaller" title="ย่อ" aria-label="ย่อ">−</button>' +
       '<button type="button" data-action="larger" title="ขยาย" aria-label="ขยาย">+</button>' +
@@ -810,6 +828,7 @@
       ns: null,
       s: def.scale ?? PROP_BASE_SCALE,
       flip: false,
+      locked: false,
       videoUrl: "",
       videoId: "",
       photoDataUrl: "",
@@ -877,10 +896,42 @@
   }
 
   function flip(p) {
+    if (isPropLocked(p)) return;
     p.flip = !p.flip;
     const el = elementFor(p.id);
     if (el) apply(p, el);
     save();
+  }
+
+  function toggleLock(p) {
+    p.locked = !p.locked;
+    const el = elementFor(p.id);
+    if (el) apply(p, el);
+    if (save()) showStatus(p.locked ? "ล็อกตำแหน่งพร็อพแล้ว" : "ปลดล็อกตำแหน่งพร็อพแล้ว");
+  }
+
+  function sendToBack(p) {
+    if (props.length <= 1) return;
+    const minZ = props.reduce((lowest, item) => Math.min(lowest, item.z), Infinity);
+    if (minZ > 1) {
+      p.z = minZ - 1;
+      const el = elementFor(p.id);
+      if (el) el.style.zIndex = String(p.z);
+    } else {
+      const others = props
+        .filter((item) => item.id !== p.id)
+        .sort((a, b) => a.z - b.z);
+      p.z = 1;
+      others.forEach((item, idx) => {
+        item.z = idx + 2;
+      });
+      topZ = others.length + 1;
+      props.forEach((item) => {
+        const el = elementFor(item.id);
+        if (el) el.style.zIndex = String(item.z);
+      });
+    }
+    if (save()) showStatus("ส่งพร็อพไปด้านหลังแล้ว");
   }
 
   function beginDrag(p, el, event, offsetX, offsetY, onFinish, startedDragging = false) {
@@ -946,9 +997,15 @@
     const p = find(el.dataset.propId);
     if (!p) return;
 
+    if (isLayoutLocked()) {
+      select(null);
+      return;
+    }
+
     event.preventDefault();
     el.focus({ preventScroll: true });
     select(p.id);
+    if (p.locked) return;
     const rect = scene.getBoundingClientRect();
     beginDrag(p, el, event, event.clientX - rect.left - p.x, event.clientY - rect.top - p.y);
   });
@@ -974,15 +1031,17 @@
     }
 
     switch (button.dataset.action) {
-      case "flip": flip(p); break;
-      case "smaller": rescale(p, 0.8); break;
-      case "larger": rescale(p, 1.25); break;
+      case "back": sendToBack(p); break;
+      case "lock": toggleLock(p); break;
+      case "flip": if (!isPropLocked(p)) flip(p); break;
+      case "smaller": if (!isPropLocked(p)) rescale(p, 0.8); break;
+      case "larger": if (!isPropLocked(p)) rescale(p, 1.25); break;
       case "video": requestPlayerFromProp(p); break;
       case "timer": requestFocusTimer(p); break;
       case "calendar": requestCalendarFromProp(p); break;
       case "photo": requestPhotoFrameFromProp(p); break;
       case "delete":
-        removeProp(p.id);
+        if (!isPropLocked(p)) removeProp(p.id);
         break;
     }
   });
@@ -997,6 +1056,7 @@
     const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
 
     if (moves[event.key]) {
+      if (isPropLocked(p)) return;
       p.x += moves[event.key][0];
       p.y += moves[event.key][1];
       clampProp(p);
@@ -1004,15 +1064,19 @@
       apply(p, el);
       save();
     } else if (event.key === "Delete" || event.key === "Backspace") {
+      if (isPropLocked(p)) return;
       removeProp(p.id);
     } else if (event.key === "+" || event.key === "=") {
+      if (isPropLocked(p)) return;
       rescale(p, 1.25);
     } else if (event.key === "-") {
+      if (isPropLocked(p)) return;
       rescale(p, 0.8);
     } else if (event.key.toLowerCase() === "f") {
+      if (isPropLocked(p)) return;
       flip(p);
     } else if (event.key === "Enter" || event.key === " ") {
-      select(p.id);
+      if (!isLayoutLocked()) select(p.id);
       if (NOTE_PROP_IDS.has(p.type)) requestNoteFromProp(p.type);
       else if (p.type === "monitor") requestPlayerFromProp(p);
       else if (p.type === "clock") requestFocusTimer(p);
@@ -1046,6 +1110,7 @@
         s: clamp(prop.s, minScale(), MAX_SCALE),
         z: Math.max(1, Math.floor(prop.z)),
         flip: prop.flip === true,
+        locked: prop.locked === true,
         videoUrl: typeof prop.videoUrl === "string" ? prop.videoUrl : "",
         videoId: isYouTubeVideoId(prop.videoId) ? prop.videoId : getSavedVideoId(prop.videoUrl),
         photoDataUrl:
@@ -1443,6 +1508,158 @@
     context.restore();
   }
 
+  function loadCorsImage(source, timeoutMs = 2000) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      const timer = window.setTimeout(() => resolve(null), timeoutMs);
+      img.onload = () => {
+        window.clearTimeout(timer);
+        resolve(img.naturalWidth && img.naturalHeight ? img : null);
+      };
+      img.onerror = () => {
+        window.clearTimeout(timer);
+        resolve(null);
+      };
+      img.src = source;
+    });
+  }
+
+  function drawMonitorScreen(context, propEl, thumbnail, boardRect) {
+    const propRect = propEl.getBoundingClientRect();
+    const x = propRect.left - boardRect.left + propRect.width * 0.06;
+    const y = propRect.top - boardRect.top + propRect.height * 0.08;
+    const w = propRect.width * 0.88;
+    const h = propRect.height * 0.58;
+    if (w <= 4 || h <= 4) return;
+
+    context.save();
+    context.beginPath();
+    context.rect(x, y, w, h);
+    context.clip();
+
+    if (thumbnail) {
+      context.imageSmoothingEnabled = true;
+      const factor = Math.max(w / thumbnail.naturalWidth, h / thumbnail.naturalHeight);
+      const drawW = thumbnail.naturalWidth * factor;
+      const drawH = thumbnail.naturalHeight * factor;
+      context.drawImage(thumbnail, x + (w - drawW) / 2, y + (h - drawH) / 2, drawW, drawH);
+      context.fillStyle = "rgba(18, 22, 36, 0.22)";
+      context.fillRect(x, y, w, h);
+    } else {
+      const grad = context.createLinearGradient(x, y, x, y + h);
+      grad.addColorStop(0, "#232842");
+      grad.addColorStop(1, "#131626");
+      context.fillStyle = grad;
+      context.fillRect(x, y, w, h);
+    }
+
+    const badgeW = Math.max(18, Math.min(w * 0.34, 42));
+    const badgeH = Math.max(12, badgeW * 0.68);
+    const bx = x + (w - badgeW) / 2;
+    const by = y + (h - badgeH) / 2;
+    const r = Math.min(6, badgeH * 0.28);
+    context.fillStyle = "rgba(220, 42, 42, 0.92)";
+    context.beginPath();
+    context.moveTo(bx + r, by);
+    context.lineTo(bx + badgeW - r, by);
+    context.quadraticCurveTo(bx + badgeW, by, bx + badgeW, by + r);
+    context.lineTo(bx + badgeW, by + badgeH - r);
+    context.quadraticCurveTo(bx + badgeW, by + badgeH, bx + badgeW - r, by + badgeH);
+    context.lineTo(bx + r, by + badgeH);
+    context.quadraticCurveTo(bx, by + badgeH, bx, by + badgeH - r);
+    context.lineTo(bx, by + r);
+    context.quadraticCurveTo(bx, by, bx + r, by);
+    context.closePath();
+    context.fill();
+
+    const triSize = badgeH * 0.32;
+    const cx = x + w / 2 + triSize * 0.14;
+    const cy = y + h / 2;
+    context.fillStyle = "#ffffff";
+    context.beginPath();
+    context.moveTo(cx - triSize * 0.85, cy - triSize);
+    context.lineTo(cx + triSize * 0.95, cy);
+    context.lineTo(cx - triSize * 0.85, cy + triSize);
+    context.closePath();
+    context.fill();
+    context.restore();
+  }
+
+  function drawNoteTitleBubble(context, noteEl, boardRect, canvasWidth) {
+    const bubble = noteEl.querySelector(".note-title-bubble");
+    const text = bubble?.textContent?.trim();
+    if (!text) return;
+
+    const noteRect = noteEl.getBoundingClientRect();
+    const centerX = noteRect.left - boardRect.left + noteRect.width / 2;
+    const noteTop = noteRect.top - boardRect.top;
+
+    context.save();
+    context.font = '700 10px "Courier New", "Prompt", monospace';
+    const maxTextWidth = 132;
+    const words = text.split(/\s+/);
+    const lines = [];
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (context.measureText(candidate).width <= maxTextWidth || !current) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        current = word;
+        if (lines.length === 1) break;
+      }
+    }
+    if (current && lines.length < 2) lines.push(current);
+    const finalLines = lines.map((line) => {
+      let trimmed = line;
+      while (trimmed.length > 1 && context.measureText(trimmed).width > maxTextWidth) {
+        trimmed = trimmed.slice(0, -1);
+      }
+      return trimmed !== line ? `${trimmed}…` : trimmed;
+    });
+
+    const lineHeight = 14;
+    const padX = 8;
+    const padY = 5;
+    const textWidth = Math.max(...finalLines.map((line) => context.measureText(line).width));
+    const boxW = Math.ceil(textWidth + padX * 2);
+    const boxH = Math.ceil(finalLines.length * lineHeight + padY * 2);
+    const boxX = clamp(Math.round(centerX - boxW / 2), 6, Math.max(6, canvasWidth - boxW - 6));
+    const boxY = Math.max(6, Math.round(noteTop - boxH - 9));
+
+    context.fillStyle = "#28304a";
+    context.fillRect(boxX + 2, boxY + 2, boxW, boxH);
+    context.fillStyle = "#fff2bd";
+    context.fillRect(boxX, boxY, boxW, boxH);
+    context.strokeStyle = "#28304a";
+    context.lineWidth = 2;
+    context.strokeRect(boxX, boxY, boxW, boxH);
+
+    const pointerX = clamp(centerX, boxX + 10, boxX + boxW - 10);
+    context.fillStyle = "#fff2bd";
+    context.beginPath();
+    context.moveTo(pointerX - 4, boxY + boxH - 1);
+    context.lineTo(pointerX + 4, boxY + boxH - 1);
+    context.lineTo(pointerX, boxY + boxH + 5);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(pointerX - 4, boxY + boxH);
+    context.lineTo(pointerX, boxY + boxH + 5);
+    context.lineTo(pointerX + 4, boxY + boxH);
+    context.stroke();
+
+    context.fillStyle = "#28304a";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    finalLines.forEach((line, idx) => {
+      context.fillText(line, boxX + boxW / 2, boxY + padY + lineHeight * (idx + 0.5));
+    });
+    context.restore();
+  }
+
   async function createWorkspaceCanvas() {
     const boardRect = scene.getBoundingClientRect();
     const width = Math.round(boardRect.width);
@@ -1450,6 +1667,9 @@
     if (width <= 0 || height <= 0) {
       throw new Error("Workspace has no drawable area.");
     }
+
+    const includeNoteTitles =
+      document.querySelector("#capture-include-titles")?.checked !== false;
 
     const backgroundElement = compactLandscape.matches
       ? document.querySelector(".scene-art")
@@ -1470,6 +1690,18 @@
       ...propsToDraw.map((prop) => prop.querySelector(".prop-photo-screen img")).filter(Boolean),
     ];
     await Promise.all(overlayImages.map((image) => image.decode()));
+
+    const monitorThumbnails = new Map();
+    await Promise.all(
+      propsToDraw.map(async (propEl) => {
+        if (propEl.dataset.type !== "monitor") return;
+        const propData = find(propEl.dataset.propId);
+        const videoId = propData && isYouTubeVideoId(propData.videoId) ? propData.videoId : "";
+        if (!videoId) return;
+        const thumb = await loadCorsImage(`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`);
+        monitorThumbnails.set(propEl.dataset.propId, thumb);
+      }),
+    );
 
     const scale = Math.min(window.devicePixelRatio || 1, 2);
     const canvas = document.createElement("canvas");
@@ -1507,6 +1739,10 @@
       .forEach((prop) => {
         const image = prop.querySelector(":scope > img");
         if (image) drawDomImage(context, image, boardRect, prop.classList.contains("is-flipped"));
+        const propData = find(prop.dataset.propId);
+        if (prop.dataset.type === "monitor" && propData && isYouTubeVideoId(propData.videoId)) {
+          drawMonitorScreen(context, prop, monitorThumbnails.get(prop.dataset.propId) ?? null, boardRect);
+        }
         const clockDisplay = prop.querySelector(".prop-clock-display");
         if (clockDisplay) drawClockDisplay(context, clockDisplay, boardRect);
         const calendarDisplay = prop.querySelector(".prop-calendar-display");
@@ -1514,13 +1750,18 @@
         const photoScreen = prop.querySelector(".prop-photo-screen");
         if (photoScreen) drawPhotoFrameImage(context, prop, photoScreen, boardRect);
       });
-    noteImages
-      .sort(
-        (a, b) =>
-          Number(a.closest(".note")?.style.zIndex || 0) -
-          Number(b.closest(".note")?.style.zIndex || 0),
-      )
-      .forEach((image) => drawDomImage(context, image, boardRect));
+    const sortedNoteImages = noteImages.sort(
+      (a, b) =>
+        Number(a.closest(".note")?.style.zIndex || 0) -
+        Number(b.closest(".note")?.style.zIndex || 0),
+    );
+    sortedNoteImages.forEach((image) => drawDomImage(context, image, boardRect));
+    if (includeNoteTitles) {
+      sortedNoteImages.forEach((image) => {
+        const noteEl = image.closest(".note");
+        if (noteEl) drawNoteTitleBubble(context, noteEl, boardRect, width);
+      });
+    }
 
     return canvas;
   }
@@ -1536,8 +1777,27 @@
           else reject(new Error("Could not create PNG image."));
         }, "image/png");
       });
+      const filename = `morningnote-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
+
+      const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
+      if (isTouchDevice && typeof File !== "undefined" && navigator.canShare && navigator.share) {
+        const file = new File([imageBlob], filename, { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: "Morningnote" });
+            showStatus("แชร์ภาพโต๊ะทำงานแล้ว");
+            return;
+          } catch (shareError) {
+            if (shareError?.name === "AbortError") {
+              showStatus("ยกเลิกการแชร์ภาพ");
+              return;
+            }
+          }
+        }
+      }
+
       const link = document.createElement("a");
-      link.download = `morningnote-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
+      link.download = filename;
       link.href = URL.createObjectURL(imageBlob);
       document.body.append(link);
       link.click();

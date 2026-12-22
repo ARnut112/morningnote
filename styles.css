@@ -358,6 +358,7 @@ body[data-scene="zombie"] .board {
   display: flex;
   width: max-content;
   max-width: calc(100% - 32px);
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 9px;
@@ -377,6 +378,31 @@ body[data-scene="zombie"] .board {
 
 .empty-state[hidden] {
   display: none;
+}
+
+.empty-preset-button {
+  padding: 4px 10px;
+  border: 1px solid rgb(255 244 217 / 55%);
+  border-radius: 999px;
+  background: rgb(255 244 217 / 18%);
+  color: #fff4d9;
+  cursor: pointer;
+  font-family: "Prompt", sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  pointer-events: auto;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.empty-preset-button:hover {
+  background: #fff4d9;
+  color: #282d40;
+  text-shadow: none;
+}
+
+.empty-preset-button:focus-visible {
+  outline: 2px solid #fff4d9;
+  outline-offset: 2px;
 }
 
 .empty-sparkle {
@@ -759,6 +785,73 @@ main {
 
 .prop-tools button:hover {
   background: rgb(255 255 255 / 16%);
+}
+
+.prop-tools button:disabled {
+  cursor: not-allowed;
+  opacity: 0.34;
+}
+
+.prop-tools button:disabled:hover {
+  background: transparent;
+}
+
+.prop-tools button[data-action="lock"][aria-pressed="true"] {
+  background: rgb(255 229 143 / 24%);
+  color: #ffe58f;
+}
+
+.prop.is-locked {
+  cursor: default;
+}
+
+.prop.is-locked.is-selected {
+  outline-style: solid;
+  outline-color: #ffe58f;
+}
+
+body.is-layout-locked .prop {
+  cursor: default;
+}
+
+body.is-layout-locked .prop.is-selected {
+  outline-color: transparent;
+}
+
+body.is-layout-locked .prop.is-selected .prop-tools {
+  display: none;
+}
+
+body.is-layout-locked .prop[data-type="sticky-yellow"],
+body.is-layout-locked .prop[data-type="paper-note"],
+body.is-layout-locked .prop[data-type="sticky-smile"],
+body.is-layout-locked .prop[data-type="sticky-heart"],
+body.is-layout-locked .prop[data-type="clock"],
+body.is-layout-locked .prop[data-type="monitor"],
+body.is-layout-locked .prop[data-type="calendar"],
+body.is-layout-locked .prop[data-type="photo-frame"],
+body.is-layout-locked .note-open-button {
+  cursor: pointer;
+}
+
+body.is-layout-locked .brand-mark::after {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffe58f;
+  color: #282d40;
+  content: "🔒";
+  font-size: 8px;
+  line-height: 1;
+}
+
+.brand-mark {
+  position: relative;
 }
 
 .prop-tools .is-danger:hover {
@@ -1500,6 +1593,108 @@ body.note-bubbles-visible .note-title-bubble,
   border-color: #69775e;
   background: rgb(105 119 94 / 16%);
   color: #3e4b40;
+}
+
+.workspace-ambient-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid rgb(72 62 44 / 15%);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 32%);
+}
+
+.workspace-ambient-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.workspace-ambient-row strong,
+.workspace-ambient-row small {
+  display: block;
+  font-family: "Prompt", sans-serif;
+}
+
+.workspace-ambient-row strong {
+  color: #383522;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.workspace-ambient-row small {
+  margin-top: 2px;
+  color: rgb(62 57 42 / 64%);
+  font-size: 10px;
+}
+
+.workspace-ambient-volume-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgb(62 57 42 / 72%);
+  font-family: "Prompt", sans-serif;
+  font-size: 10px;
+}
+
+.workspace-ambient-volume-row input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: #3e4b40;
+  cursor: pointer;
+}
+
+.workspace-ambient-volume-row span {
+  min-width: 28px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.workspace-preset-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.workspace-preset-card {
+  min-height: 48px;
+  background: rgb(255 255 255 / 42%);
+}
+
+.workspace-preset-card strong,
+.workspace-preset-card small {
+  display: block;
+  font-family: "Prompt", sans-serif;
+}
+
+.workspace-preset-card strong {
+  color: #383522;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.workspace-preset-card small {
+  margin-top: 1px;
+  color: rgb(62 57 42 / 65%);
+  font-size: 9.5px;
+}
+
+.workspace-capture-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 4px;
+  color: rgb(62 57 42 / 76%);
+  cursor: pointer;
+  font-family: "Prompt", sans-serif;
+  font-size: 11px;
+}
+
+.workspace-capture-option input {
+  accent-color: #3e4b40;
 }
 
 .workspace-scene-icon {

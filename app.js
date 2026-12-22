@@ -1,7 +1,10 @@
 const STORAGE_KEY = "morningnote.notes.v1";
 const PROPS_STORAGE_KEY = "morningnote.props.v1";
 const BRAND_COPY_HIDDEN_KEY = "morningnote.brand-copy-hidden.v1";
+const WORKSPACE_LOCKED_KEY = "morningnote.layout-locked.v1";
 const SCENE_MODE_STORAGE_KEY = "morningnote.scene-mode.v1";
+const AMBIENT_SOUND_ENABLED_KEY = "morningnote.ambient-sound-enabled.v1";
+const AMBIENT_SOUND_VOLUME_KEY = "morningnote.ambient-sound-volume.v1";
 const WORKSPACE_BACKUP_FORMAT = "morningnote-workspace";
 const WORKSPACE_BACKUP_VERSION = 1;
 const MAX_WORKSPACE_BACKUP_BYTES = 10 * 1024 * 1024;
@@ -40,6 +43,16 @@ const workspaceMenuDialog = document.querySelector("#workspace-menu-dialog");
 const openWorkspaceMenuButton = document.querySelector("#open-workspace-menu");
 const brandCopy = document.querySelector("#brand-copy");
 const showBrandCopyToggle = document.querySelector("#show-brand-copy");
+const lockWorkspaceLayoutToggle = document.querySelector("#lock-workspace-layout");
+const ambientSoundToggle = document.querySelector("#ambient-sound-toggle");
+const ambientSoundVolumeInput = document.querySelector("#ambient-sound-volume");
+const ambientSoundVolumeValue = document.querySelector("#ambient-sound-volume-value");
+const ambientSoundLabel = document.querySelector("#ambient-sound-label");
+const workspacePresetGrid = document.querySelector("#workspace-preset-grid");
+const workspacePresetsSection = document.querySelector("#workspace-presets-section");
+const presetConfirmation = document.querySelector("#preset-confirmation");
+const presetConfirmationMessage = document.querySelector("#preset-confirmation-message");
+const openStarterPresetsButton = document.querySelector("#open-starter-presets");
 const workspaceMenuStatus = document.querySelector("#workspace-menu-status");
 const restoreBackupInput = document.querySelector("#workspace-backup-file");
 const restoreConfirmation = document.querySelector("#restore-confirmation");
@@ -122,6 +135,520 @@ let draftPhotoSourceImage = null;
 let deferredInstallPrompt = null;
 let workspaceMenuReturnFocus = null;
 let pendingWorkspaceBackup = null;
+let pendingDeskPresetId = null;
+
+const AMBIENT_SCENE_LABELS = {
+  sunset: "เสียงลมอุ่นและบรรยากาศห้องทำงานช่วงเย็น",
+  night: "เสียงลมกลางคืนและจิ้งหรีดแผ่ว ๆ",
+  rainy: "เสียงฝนตกโปรยปรายนอกหน้าต่าง",
+  zombie: "เสียงลมเย็นชวนขนลุกยามค่ำคืน",
+};
+
+const DESK_PRESETS = {
+  focus: {
+    name: "สายโฟกัส",
+    props: [
+      { type: "plant-small", nx: 0.14, ny: 0.72, ns: 0.00072 },
+      { type: "clock", nx: 0.27, ny: 0.78, ns: 0.00074 },
+      { type: "monitor", nx: 0.50, ny: 0.68, ns: 0.00095 },
+      { type: "keyboard", nx: 0.49, ny: 0.88, ns: 0.00078 },
+      { type: "mouse", nx: 0.65, ny: 0.89, ns: 0.00072 },
+      { type: "calendar", nx: 0.73, ny: 0.73, ns: 0.00105 },
+      { type: "paper-note", nx: 0.83, ny: 0.86, ns: 0.00075 },
+      { type: "coffee-cup", nx: 0.90, ny: 0.79, ns: 0.00075 },
+    ],
+    notes: [
+      {
+        title: "เป้าหมายวันนี้",
+        content: "เลือกงานสำคัญที่สุด 1–3 อย่าง แล้วเปิดนาฬิกาจับเวลาโฟกัสเลย!",
+        styleId: "paper-note",
+        nx: 0.16,
+        ny: 0.24,
+        checklist: [
+          { text: "เริ่มรอบโฟกัส 25 นาทีแรก", done: false },
+          { text: "เช็กนัดหมายในปฏิทินตั้งโต๊ะ", done: false },
+          { text: "พักสายตาและดื่มน้ำระหว่างวัน", done: false },
+        ],
+      },
+    ],
+  },
+  cat: {
+    name: "ทาสแมว",
+    props: [
+      { type: "plant-green", nx: 0.11, ny: 0.65, ns: 0.00048 },
+      { type: "lucky-cat", nx: 0.24, ny: 0.76, ns: 0.00086 },
+      { type: "notebook", nx: 0.37, ny: 0.86, ns: 0.00072 },
+      { type: "pen-pink", nx: 0.45, ny: 0.88, ns: 0.00066 },
+      { type: "sleeping-cat", nx: 0.56, ny: 0.83, ns: 0.00090 },
+      { type: "mug", nx: 0.71, ny: 0.81, ns: 0.00076 },
+      { type: "photo-frame", nx: 0.82, ny: 0.72, ns: 0.00084 },
+      { type: "sticky-heart", nx: 0.91, ny: 0.86, ns: 0.00086 },
+    ],
+    notes: [
+      {
+        title: "ดูแลน้องแมว & ตัวเอง",
+        content: "แตะกรอบรูปเพื่อใส่รูปน้องแมวแบบ Pixel Art ได้ด้วยนะ!",
+        styleId: "heart",
+        nx: 0.78,
+        ny: 0.24,
+        checklist: [
+          { text: "เติมน้ำและอาหารให้น้อง", done: false },
+          { text: "ยืดเส้นยืดสาย พักสายตา", done: false },
+        ],
+      },
+    ],
+  },
+  minimal: {
+    name: "มินิมอล",
+    props: [
+      { type: "plant-small", nx: 0.16, ny: 0.76, ns: 0.00076 },
+      { type: "clock", nx: 0.30, ny: 0.80, ns: 0.00076 },
+      { type: "notepad", nx: 0.50, ny: 0.85, ns: 0.00074 },
+      { type: "pen-black", nx: 0.59, ny: 0.86, ns: 0.00066 },
+      { type: "calendar", nx: 0.72, ny: 0.76, ns: 0.00102 },
+      { type: "sticky-smile", nx: 0.82, ny: 0.87, ns: 0.00088 },
+      { type: "iced-drink", nx: 0.89, ny: 0.78, ns: 0.00074 },
+    ],
+    notes: [
+      {
+        title: "สิ่งที่ต้องทำวันนี้",
+        content: "ค่อย ๆ ทำทีละอย่าง วันนี้จะต้องเป็นวันที่ดี",
+        styleId: "smile",
+        nx: 0.50,
+        ny: 0.25,
+        checklist: [
+          { text: "จดเรื่องสำคัญที่ต้องทำ", done: false },
+          { text: "เก็บโน้ตที่เสร็จแล้วเข้าคลัง", done: false },
+        ],
+      },
+    ],
+  },
+};
+
+function isLayoutLocked() {
+  return document.body.classList.contains("is-layout-locked");
+}
+
+function applyLayoutLocked(locked) {
+  document.body.classList.toggle("is-layout-locked", locked);
+  if (lockWorkspaceLayoutToggle) lockWorkspaceLayoutToggle.checked = locked;
+}
+
+function initializeLayoutLocked() {
+  try {
+    applyLayoutLocked(localStorage.getItem(WORKSPACE_LOCKED_KEY) === "true");
+  } catch (error) {
+    console.error("Could not load layout lock preference.", error);
+    applyLayoutLocked(false);
+  }
+}
+
+const ambientSound = (() => {
+  let ctx = null;
+  let noiseBuffer = null;
+  let masterGain = null;
+  let activeNodes = [];
+  let activeTimers = [];
+  let enabled = false;
+  let volume = 0.45;
+  let currentScene = "sunset";
+  let pendingUnlock = false;
+
+  function ensureContext() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!ctx) ctx = new AudioCtx();
+    if (!masterGain) {
+      masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      masterGain.connect(ctx.destination);
+    }
+    if (!noiseBuffer) {
+      const length = ctx.sampleRate * 3;
+      noiseBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < length; i += 1) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.05;
+        b6 = white * 0.115926;
+      }
+    }
+    return ctx;
+  }
+
+  function clearNodes() {
+    activeTimers.forEach((id) => window.clearTimeout(id));
+    activeTimers = [];
+    activeNodes.forEach((node) => {
+      try {
+        node.stop?.();
+      } catch {
+        // Ignore already-stopped nodes.
+      }
+      try {
+        node.disconnect?.();
+      } catch {
+        // Ignore disconnect errors.
+      }
+    });
+    activeNodes = [];
+  }
+
+  function createNoiseLoop(audioCtx) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+    src.start();
+    activeNodes.push(src);
+    return src;
+  }
+
+  function scheduleRepeat(minMs, maxMs, callback) {
+    const delay = minMs + Math.random() * (maxMs - minMs);
+    const id = window.setTimeout(() => {
+      if (!enabled || !ctx || ctx.state !== "running") return;
+      callback();
+      scheduleRepeat(minMs, maxMs, callback);
+    }, delay);
+    activeTimers.push(id);
+  }
+
+  function buildSceneGraph(sceneMode) {
+    clearNodes();
+    const audioCtx = ensureContext();
+    if (!audioCtx || !masterGain) return;
+
+    const sceneGain = audioCtx.createGain();
+    sceneGain.gain.setValueAtTime(1, audioCtx.currentTime);
+    sceneGain.connect(masterGain);
+    activeNodes.push(sceneGain);
+
+    const noise = createNoiseLoop(audioCtx);
+
+    if (sceneMode === "rainy") {
+      const band = audioCtx.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.value = 740;
+      band.Q.value = 0.65;
+
+      const lowpass = audioCtx.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.value = 1900;
+
+      const bedGain = audioCtx.createGain();
+      bedGain.gain.value = 0.68;
+
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      lfo.frequency.value = 0.16;
+      lfoGain.gain.value = 0.12;
+      lfo.connect(lfoGain);
+      lfoGain.connect(bedGain.gain);
+      lfo.start();
+
+      noise.connect(band);
+      band.connect(lowpass);
+      lowpass.connect(bedGain);
+      bedGain.connect(sceneGain);
+      activeNodes.push(band, lowpass, bedGain, lfo, lfoGain);
+
+      scheduleRepeat(380, 1300, () => {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const dropGain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1100 + Math.random() * 900, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.055);
+        dropGain.gain.setValueAtTime(0.0001, now);
+        dropGain.gain.exponentialRampToValueAtTime(0.045, now + 0.008);
+        dropGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+        osc.connect(dropGain);
+        dropGain.connect(sceneGain);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      });
+    } else if (sceneMode === "night") {
+      const lowpass = audioCtx.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.value = 250;
+      const bedGain = audioCtx.createGain();
+      bedGain.gain.value = 0.42;
+      noise.connect(lowpass);
+      lowpass.connect(bedGain);
+      bedGain.connect(sceneGain);
+      activeNodes.push(lowpass, bedGain);
+
+      scheduleRepeat(2400, 4800, () => {
+        const now = audioCtx.currentTime;
+        for (let pulse = 0; pulse < 2; pulse += 1) {
+          const start = now + pulse * 0.14;
+          const osc = audioCtx.createOscillator();
+          const chirpGain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(4150 + Math.random() * 180, start);
+          chirpGain.gain.setValueAtTime(0.0001, start);
+          chirpGain.gain.exponentialRampToValueAtTime(0.018, start + 0.02);
+          chirpGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.09);
+          osc.connect(chirpGain);
+          chirpGain.connect(sceneGain);
+          osc.start(start);
+          osc.stop(start + 0.1);
+        }
+      });
+    } else if (sceneMode === "zombie") {
+      const windFilter = audioCtx.createBiquadFilter();
+      windFilter.type = "bandpass";
+      windFilter.frequency.value = 340;
+      windFilter.Q.value = 3.2;
+
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      lfo.frequency.value = 0.11;
+      lfoGain.gain.value = 135;
+      lfo.connect(lfoGain);
+      lfoGain.connect(windFilter.frequency);
+      lfo.start();
+
+      const windGain = audioCtx.createGain();
+      windGain.gain.value = 0.55;
+      noise.connect(windFilter);
+      windFilter.connect(windGain);
+      windGain.connect(sceneGain);
+
+      const drone = audioCtx.createOscillator();
+      const droneGain = audioCtx.createGain();
+      drone.type = "sine";
+      drone.frequency.value = 62;
+      droneGain.gain.value = 0.06;
+      drone.connect(droneGain);
+      droneGain.connect(sceneGain);
+      drone.start();
+
+      activeNodes.push(windFilter, lfo, lfoGain, windGain, drone, droneGain);
+    } else {
+      // sunset: warm soft room breeze
+      const lowpass = audioCtx.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.value = 360;
+      lowpass.Q.value = 0.6;
+
+      const bedGain = audioCtx.createGain();
+      bedGain.gain.value = 0.50;
+
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      lfo.frequency.value = 0.13;
+      lfoGain.gain.value = 0.09;
+      lfo.connect(lfoGain);
+      lfoGain.connect(bedGain.gain);
+      lfo.start();
+
+      noise.connect(lowpass);
+      lowpass.connect(bedGain);
+      bedGain.connect(sceneGain);
+      activeNodes.push(lowpass, bedGain, lfo, lfoGain);
+    }
+  }
+
+  function applyGain() {
+    if (!ctx || !masterGain) return;
+    const target = enabled ? Math.max(0.0001, volume * 0.45) : 0.0001;
+    masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.15);
+  }
+
+  function disarmUnlock() {
+    if (!pendingUnlock) return;
+    pendingUnlock = false;
+    window.removeEventListener("pointerdown", unlockOnGesture);
+    window.removeEventListener("keydown", unlockOnGesture);
+  }
+
+  function unlockOnGesture() {
+    disarmUnlock();
+    if (!enabled) return;
+    start(currentScene);
+  }
+
+  function armUnlock() {
+    if (pendingUnlock) return;
+    pendingUnlock = true;
+    window.addEventListener("pointerdown", unlockOnGesture, { once: true });
+    window.addEventListener("keydown", unlockOnGesture, { once: true });
+  }
+
+  function start(sceneMode) {
+    currentScene = sceneMode || currentScene;
+    const audioCtx = ensureContext();
+    if (!audioCtx) return;
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().then(() => {
+        if (enabled) {
+          buildSceneGraph(currentScene);
+          applyGain();
+        }
+      }).catch(() => armUnlock());
+      return;
+    }
+    buildSceneGraph(currentScene);
+    applyGain();
+  }
+
+  function stop() {
+    disarmUnlock();
+    if (ctx && masterGain) {
+      masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.12);
+      window.setTimeout(() => {
+        if (!enabled) clearNodes();
+      }, 450);
+    } else {
+      clearNodes();
+    }
+  }
+
+  return {
+    setEnabled(nextEnabled, fromUserGesture = false) {
+      enabled = Boolean(nextEnabled);
+      if (enabled) {
+        if (fromUserGesture) start(currentScene);
+        else armUnlock();
+      } else {
+        stop();
+      }
+    },
+    setVolume(nextVolume) {
+      volume = clamp01(nextVolume);
+      applyGain();
+    },
+    setScene(sceneMode) {
+      currentScene = sceneMode || "sunset";
+      if (ambientSoundLabel) {
+        ambientSoundLabel.textContent = AMBIENT_SCENE_LABELS[currentScene] ?? AMBIENT_SCENE_LABELS.sunset;
+      }
+      if (enabled && ctx && ctx.state === "running") {
+        buildSceneGraph(currentScene);
+        applyGain();
+      }
+    },
+  };
+})();
+
+function initializeAmbientSound() {
+  let savedEnabled = false;
+  let savedVolume = 45;
+  try {
+    savedEnabled = localStorage.getItem(AMBIENT_SOUND_ENABLED_KEY) === "true";
+    const parsedVol = Number(localStorage.getItem(AMBIENT_SOUND_VOLUME_KEY));
+    if (Number.isFinite(parsedVol) && parsedVol >= 0 && parsedVol <= 100) {
+      savedVolume = Math.round(parsedVol);
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+
+  if (ambientSoundToggle) ambientSoundToggle.checked = savedEnabled;
+  if (ambientSoundVolumeInput) ambientSoundVolumeInput.value = String(savedVolume);
+  if (ambientSoundVolumeValue) ambientSoundVolumeValue.textContent = `${savedVolume}%`;
+  ambientSound.setVolume(savedVolume / 100);
+  ambientSound.setScene(document.body.dataset.scene || "sunset");
+  if (savedEnabled) ambientSound.setEnabled(true, false);
+}
+
+function buildDeskPresetData(presetId) {
+  const preset = DESK_PRESETS[presetId];
+  if (!preset) return null;
+
+  const { width: boardW, height: boardH } = getBoardSize();
+  const sceneW = Math.max(320, scene.clientWidth || window.innerWidth || 1280);
+  const sceneH = Math.max(240, scene.clientHeight || window.innerHeight || 720);
+
+  const presetNotes = preset.notes.map((item, idx) => {
+    const availW = Math.max(0, (boardW || sceneW) - NOTE_WIDTH - EDGE_PADDING * 2);
+    const availH = Math.max(0, (boardH || sceneH * 0.55) - NOTE_HEIGHT - EDGE_PADDING * 2);
+    return {
+      id: crypto.randomUUID(),
+      title: item.title,
+      content: item.content,
+      styleId: item.styleId,
+      x: Math.round(EDGE_PADDING + item.nx * availW),
+      y: Math.round(EDGE_PADDING + item.ny * availH),
+      nx: item.nx,
+      ny: item.ny,
+      zIndex: idx + 1,
+      checklist: normalizeChecklist(item.checklist),
+      archived: false,
+    };
+  });
+
+  const presetProps = preset.props.map((item, idx) => {
+    const def = PROP_CATALOG.find((entry) => entry.id === item.type);
+    const scale = Math.min(5, Math.max(0.05, Math.round(item.ns * sceneH * 1000) / 1000));
+    const w = def ? Math.round(def.w * scale) : 60;
+    const h = def ? Math.round(def.h * scale) : 60;
+    return {
+      id: crypto.randomUUID(),
+      type: item.type,
+      x: Math.round(item.nx * sceneW - w / 2),
+      y: Math.round(item.ny * sceneH - h / 2),
+      nx: item.nx,
+      ny: item.ny,
+      ns: item.ns,
+      s: scale,
+      z: idx + 1,
+      flip: item.flip === true,
+      locked: false,
+      videoUrl: "",
+      videoId: "",
+      photoDataUrl: "",
+      photoPixelate: true,
+      photoCaption: "",
+    };
+  });
+
+  return { name: preset.name, notes: presetNotes, props: presetProps };
+}
+
+function applyDeskPreset(presetId) {
+  const data = buildDeskPresetData(presetId);
+  if (!data) return;
+  if (!replaceWorkspaceData(data.notes, data.props)) return;
+  resetWorkspaceMenuConfirmations();
+  closeWorkspaceMenu();
+  showStatus(`จัดโต๊ะแบบ "${data.name}" เรียบร้อยแล้ว`);
+}
+
+function requestDeskPreset(presetId) {
+  const preset = DESK_PRESETS[presetId];
+  if (!preset) return;
+
+  let currentPropsCount = 0;
+  try {
+    currentPropsCount = getCurrentProps().length;
+  } catch {
+    currentPropsCount = propsLayer.childElementCount;
+  }
+  const activeNotesCount = notes.filter((note) => !note.archived).length;
+  if (activeNotesCount === 0 && currentPropsCount === 0) {
+    applyDeskPreset(presetId);
+    return;
+  }
+
+  pendingDeskPresetId = presetId;
+  pendingWorkspaceBackup = null;
+  restoreConfirmation.hidden = true;
+  clearConfirmation.hidden = true;
+  presetConfirmationMessage.textContent =
+    `แทนที่โน้ตและพร็อพบนโต๊ะด้วยแบบ "${preset.name}" ใช่ไหม? (นัดหมายปฏิทินจะยังอยู่ครบ)`;
+  presetConfirmation.hidden = false;
+  setWorkspaceMenuStatus("");
+  document.querySelector("#confirm-desk-preset")?.focus();
+}
 
 function isValidPhotoDataUrl(value) {
   return (
@@ -421,6 +948,7 @@ function applySceneMode(mode) {
   document.querySelectorAll("[data-scene-option]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.sceneOption === mode));
   });
+  ambientSound.setScene(mode);
 }
 
 function initializeSceneMode() {
@@ -532,6 +1060,7 @@ function normalizeWorkspaceBackup(data) {
       s: Math.min(5, Math.max(0.05, prop.s)),
       z: Math.max(1, Math.floor(prop.z)),
       flip: prop.flip === true,
+      locked: prop.locked === true,
       videoUrl: videoId ? `https://www.youtube.com/watch?v=${videoId}` : "",
       videoId,
       photoDataUrl,
@@ -669,8 +1198,10 @@ function closeWorkspaceMenu() {
 function resetWorkspaceMenuConfirmations() {
   restoreConfirmation.hidden = true;
   clearConfirmation.hidden = true;
+  if (presetConfirmation) presetConfirmation.hidden = true;
   restoreBackupInput.value = "";
   pendingWorkspaceBackup = null;
+  pendingDeskPresetId = null;
 }
 
 function closeWorkspaceMenuForAction() {
@@ -1197,6 +1728,7 @@ function createNoteElement(note) {
   });
   openButton.addEventListener("keydown", (event) => {
     if (event.key === "Delete" || event.key === "Backspace") {
+      if (isLayoutLocked()) return;
       event.preventDefault();
       deleteNote(note.id);
     }
@@ -1215,7 +1747,7 @@ function createNoteElement(note) {
 }
 
 function startDragging(event, note, element) {
-  if (event.button !== 0) return;
+  if (event.button !== 0 || isLayoutLocked()) return;
 
   const boardRect = board.getBoundingClientRect();
   const pointerOffsetX = event.clientX - boardRect.left - note.x;
@@ -1515,12 +2047,70 @@ function createNote(event) {
 }
 
 initializeBrandCopyVisibility();
+initializeLayoutLocked();
 initializeSceneMode();
+initializeAmbientSound();
 initializeFocusSoundPreference();
 openWorkspaceMenuButton.addEventListener("click", openWorkspaceMenu);
+openStarterPresetsButton?.addEventListener("click", () => {
+  openWorkspaceMenu();
+  window.requestAnimationFrame(() => {
+    workspacePresetsSection?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+});
 document.querySelector("#close-workspace-menu").addEventListener("click", closeWorkspaceMenu);
 document.querySelectorAll("[data-scene-option]").forEach((button) => {
   button.addEventListener("click", () => setSceneMode(button.dataset.sceneOption));
+});
+lockWorkspaceLayoutToggle?.addEventListener("change", () => {
+  const locked = lockWorkspaceLayoutToggle.checked;
+  applyLayoutLocked(locked);
+  try {
+    if (locked) localStorage.setItem(WORKSPACE_LOCKED_KEY, "true");
+    else localStorage.removeItem(WORKSPACE_LOCKED_KEY);
+    setWorkspaceMenuStatus(
+      locked ? "ล็อกการจัดวางทั้งโต๊ะแล้ว" : "ปลดล็อกการจัดวางแล้ว",
+    );
+  } catch (error) {
+    console.error("Could not save layout lock preference.", error);
+    setWorkspaceMenuStatus("บันทึกสถานะการล็อกโต๊ะไม่สำเร็จ");
+  }
+});
+ambientSoundToggle?.addEventListener("change", () => {
+  const enabled = ambientSoundToggle.checked;
+  ambientSound.setEnabled(enabled, true);
+  try {
+    localStorage.setItem(AMBIENT_SOUND_ENABLED_KEY, String(enabled));
+    setWorkspaceMenuStatus(
+      enabled ? "เปิดเสียงบรรยากาศแล้ว" : "ปิดเสียงบรรยากาศแล้ว",
+    );
+  } catch {
+    // Ignore storage errors.
+  }
+});
+ambientSoundVolumeInput?.addEventListener("input", () => {
+  const percent = Math.min(100, Math.max(0, Number(ambientSoundVolumeInput.value) || 0));
+  if (ambientSoundVolumeValue) ambientSoundVolumeValue.textContent = `${percent}%`;
+  ambientSound.setVolume(percent / 100);
+  try {
+    localStorage.setItem(AMBIENT_SOUND_VOLUME_KEY, String(percent));
+  } catch {
+    // Ignore storage errors.
+  }
+});
+workspacePresetGrid?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-desk-preset]");
+  if (!button) return;
+  requestDeskPreset(button.dataset.deskPreset);
+});
+document.querySelector("#confirm-desk-preset")?.addEventListener("click", () => {
+  if (!pendingDeskPresetId) return;
+  applyDeskPreset(pendingDeskPresetId);
+});
+document.querySelector("#cancel-desk-preset")?.addEventListener("click", () => {
+  if (presetConfirmation) presetConfirmation.hidden = true;
+  pendingDeskPresetId = null;
+  setWorkspaceMenuStatus("");
 });
 workspaceMenuDialog.addEventListener("close", () => {
   openWorkspaceMenuButton.setAttribute("aria-expanded", "false");

@@ -13,10 +13,10 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="styles.css?v=59" />
+    <link rel="stylesheet" href="styles.css?v=60" />
     <script src="props.js?v=3" defer></script>
-    <script src="app.js?v=26" defer></script>
-    <script src="decor.js?v=32" defer></script>
+    <script src="app.js?v=27" defer></script>
+    <script src="decor.js?v=33" defer></script>
     <script src="tutorial.js?v=7" defer></script>
   </head>
   <body data-scene="sunset">
@@ -69,9 +69,12 @@
         <div class="wall-frame">
           <div class="wall-surface" id="wall-surface">
             <div class="notes" id="notes"></div>
-            <div class="empty-state" id="empty-state" aria-hidden="true" hidden>
+            <div class="empty-state" id="empty-state" hidden>
               <span class="empty-sparkle" aria-hidden="true">✳</span>
               <span>แตะปุ่ม + เพื่อเลือกพร็อพ แล้วเริ่มจัดโต๊ะทำงาน</span>
+              <button class="empty-preset-button" id="open-starter-presets" type="button">
+                หรือเลือกแบบโต๊ะเริ่มต้น
+              </button>
             </div>
           </div>
         </div>
@@ -108,6 +111,17 @@
             </span>
             <span class="workspace-switch">
               <input id="show-brand-copy" type="checkbox" aria-label="แสดงชื่อ Morningnote และคำโปรย" />
+              <span class="workspace-switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <label class="workspace-brand-toggle" for="lock-workspace-layout">
+            <span>
+              <strong>ล็อกการจัดวางทั้งโต๊ะ</strong>
+              <small>กันเผลอลากพร็อพและโน้ต (ยังแตะใช้งานได้ปกติ)</small>
+            </span>
+            <span class="workspace-switch">
+              <input id="lock-workspace-layout" type="checkbox" aria-label="ล็อกการจัดวางทั้งโต๊ะ" />
               <span class="workspace-switch-track" aria-hidden="true"></span>
             </span>
           </label>
@@ -193,6 +207,71 @@
                 <span>คืนซอมบี้</span>
               </button>
             </div>
+            <div class="workspace-ambient-card">
+              <label class="workspace-ambient-row" for="ambient-sound-toggle">
+                <span>
+                  <strong>เสียงบรรยากาศตามฉาก</strong>
+                  <small id="ambient-sound-label">เสียงลมอุ่นและห้องทำงานช่วงเย็น</small>
+                </span>
+                <span class="workspace-switch">
+                  <input id="ambient-sound-toggle" type="checkbox" aria-label="เปิดเสียงบรรยากาศตามฉาก" />
+                  <span class="workspace-switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+              <div class="workspace-ambient-volume-row">
+                <label for="ambient-sound-volume">ความดัง</label>
+                <input
+                  id="ambient-sound-volume"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="45"
+                  aria-label="ระดับเสียงบรรยากาศ"
+                />
+                <span id="ambient-sound-volume-value">45%</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="workspace-menu-section" id="workspace-presets-section" aria-label="แบบโต๊ะเริ่มต้น">
+            <h3>แบบโต๊ะเริ่มต้น</h3>
+            <p class="workspace-menu-section-description">
+              จัดชุดพร็อพและโน้ตเริ่มต้นให้สวยพร้อมใช้ในคลิกเดียว
+            </p>
+            <div class="workspace-preset-grid" id="workspace-preset-grid">
+              <button class="workspace-menu-action workspace-preset-card" type="button" data-desk-preset="focus">
+                <span class="workspace-scene-icon" aria-hidden="true">⏱</span>
+                <span>
+                  <strong>สายโฟกัส</strong>
+                  <small>จอคอม นาฬิกา ปฏิทิน กาแฟ</small>
+                </span>
+              </button>
+              <button class="workspace-menu-action workspace-preset-card" type="button" data-desk-preset="cat">
+                <span class="workspace-scene-icon" aria-hidden="true">🐱</span>
+                <span>
+                  <strong>ทาสแมว</strong>
+                  <small>แมวกวัก แมวนอน มัคแมว ต้นไม้</small>
+                </span>
+              </button>
+              <button class="workspace-menu-action workspace-preset-card" type="button" data-desk-preset="minimal">
+                <span class="workspace-scene-icon" aria-hidden="true">🌿</span>
+                <span>
+                  <strong>มินิมอล</strong>
+                  <small>โล่งสบายตา จดงานคล่องตัว</small>
+                </span>
+              </button>
+            </div>
+            <div class="workspace-confirmation" id="preset-confirmation" hidden>
+              <p id="preset-confirmation-message"></p>
+              <div>
+                <button class="workspace-confirm-button" id="confirm-desk-preset" type="button">
+                  ใช้แบบโต๊ะนี้
+                </button>
+                <button class="workspace-cancel-button" id="cancel-desk-preset" type="button">
+                  ยกเลิก
+                </button>
+              </div>
+            </div>
           </section>
 
           <section class="workspace-menu-section" aria-label="ทางลัด">
@@ -213,6 +292,10 @@
                 <span>ถ่ายภาพโต๊ะ</span>
               </button>
             </div>
+            <label class="workspace-capture-option" for="capture-include-titles">
+              <input id="capture-include-titles" type="checkbox" checked />
+              <span>แสดงป้ายชื่อโน้ตในภาพถ่ายโต๊ะ</span>
+            </label>
             <button class="workspace-menu-action" id="open-tutorial" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
