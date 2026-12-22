@@ -6,10 +6,12 @@ const WORKSPACE_BACKUP_FORMAT = "morningnote-workspace";
 const WORKSPACE_BACKUP_VERSION = 1;
 const MAX_WORKSPACE_BACKUP_BYTES = 10 * 1024 * 1024;
 const FOCUS_TIMER_STORAGE_KEY = "morningnote.focus-timer.v1";
+const FOCUS_SOUND_STORAGE_KEY = "morningnote.focus-sound.v1";
 const CALENDAR_EVENTS_STORAGE_KEY = "morningnote.calendar-events.v1";
 const MAX_PHOTO_DATA_URL_LENGTH = 500_000;
 const FOCUS_TIMER_DURATION_MS = 25 * 60 * 1000;
 const EDGE_PADDING = 8;
+const NOTE_DRAG_START = 6;
 const TITLE_BUBBLE_VISIBLE_DURATION = 3 * 60 * 1000;
 const TITLE_BUBBLE_HIDDEN_DURATION = 30 * 1000;
 const NOTE_STYLES = [
@@ -46,18 +48,22 @@ const clearConfirmation = document.querySelector("#clear-confirmation");
 const captureWorkspaceButton = document.querySelector("#capture-workspace");
 const noteDialog = document.querySelector("#note-dialog");
 const focusTimerDialog = document.querySelector("#focus-timer-dialog");
+const focusTimerPresets = document.querySelector("#focus-timer-presets");
 const focusTimerDisplay = document.querySelector("#focus-timer-display");
 const focusTimerMessage = document.querySelector("#focus-timer-message");
+const focusTimerSoundToggle = document.querySelector("#focus-timer-sound");
 const focusTimerToggle = document.querySelector("#toggle-focus-timer");
 const focusTimerReset = document.querySelector("#reset-focus-timer");
 const videoDialog = document.querySelector("#video-dialog");
 const videoForm = document.querySelector("#video-form");
 const videoUrlInput = document.querySelector("#video-url");
 const videoPlayerHint = document.querySelector("#video-player-hint");
+const clearVideoButton = document.querySelector("#clear-video");
 const calendarDialog = document.querySelector("#calendar-dialog");
 const calendarMonthLabel = document.querySelector("#calendar-month-label");
 const calendarGrid = document.querySelector("#calendar-grid");
 const calendarSelectedLabel = document.querySelector("#calendar-selected-label");
+const calendarEventList = document.querySelector("#calendar-event-list");
 const calendarEventForm = document.querySelector("#calendar-event-form");
 const calendarEventInput = document.querySelector("#calendar-event-input");
 const calendarDeleteEventButton = document.querySelector("#calendar-delete-event");
@@ -70,12 +76,20 @@ const photoFrameHint = document.querySelector("#photo-frame-hint");
 const installPwaButton = document.querySelector("#install-pwa-button");
 const noteSearchButton = document.querySelector("#search-notes");
 const noteSearchDialog = document.querySelector("#note-search-dialog");
+const noteSearchTabs = document.querySelector("#note-search-tabs");
 const noteSearchInput = document.querySelector("#note-search-input");
 const noteSearchHint = document.querySelector("#note-search-hint");
 const noteSearchResults = document.querySelector("#note-search-results");
 const noteEditorTitle = document.querySelector("#note-editor-title");
 const noteEditorText = document.querySelector("#note-editor-text");
-const noteEditorPaper = document.querySelector(".note-editor-paper");
+const noteChecklistList = document.querySelector("#note-checklist-list");
+const noteChecklistInput = document.querySelector("#note-checklist-input");
+const noteChecklistProgress = document.querySelector("#note-checklist-progress");
+const addNoteChecklistButton = document.querySelector("#add-note-checklist");
+const archiveNoteButton = document.querySelector("#archive-note");
+const deleteNoteButton = document.querySelector("#delete-note");
+const noteSaveHint = document.querySelector("#note-save-hint");
+const noteEditorPaper = document.querySelector("#note-editor .note-editor-paper");
 const noteStyleOptions = document.querySelector("#note-style-options");
 const randomNoteStyleButton = document.querySelector("#random-note-style");
 
@@ -88,6 +102,9 @@ let activeVideoPropId = null;
 let activePhotoPropId = null;
 let isCreatingNote = false;
 let draftStyleId = null;
+let draftChecklist = [];
+let noteSearchFilter = "active";
+let noteJustDraggedUntil = 0;
 let editorReturnFocus = null;
 let videoReturnFocus = null;
 let calendarReturnFocus = null;
@@ -95,6 +112,7 @@ let photoFrameReturnFocus = null;
 let focusTimerReturnFocus = null;
 let focusTimerExpiredOnLoad = false;
 let focusTimer;
+let focusAudioContext = null;
 let calendarEvents = loadCalendarEvents();
 let calendarViewYear = new Date().getFullYear();
 let calendarViewMonth = new Date().getMonth();
@@ -120,6 +138,38 @@ function getDateKey(date) {
   return `${year}-${month}-${day}`;
 }
 
+function clamp01(value) {
+  return Math.min(1, Math.max(0, value));
+}
+
+function normalizeChecklist(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item) => item && typeof item === "object" && typeof item.text === "string" && item.text.trim())
+    .slice(0, 50)
+    .map((item) => ({
+      id: typeof item.id === "string" && item.id.trim() ? item.id : crypto.randomUUID(),
+      text: item.text.trim().slice(0, 80),
+      done: item.done === true,
+    }));
+}
+
+function normalizeCalendarDayItems(value) {
+  if (typeof value === "string") {
+    const trimmed = value.trim().slice(0, 80);
+    return trimmed ? [{ id: crypto.randomUUID(), text: trimmed, done: false }] : [];
+  }
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item) => item && typeof item === "object" && typeof item.text === "string" && item.text.trim())
+    .slice(0, 30)
+    .map((item) => ({
+      id: typeof item.id === "string" && item.id.trim() ? item.id : crypto.randomUUID(),
+      text: item.text.trim().slice(0, 80),
+      done: item.done === true,
+    }));
+}
+
 function loadCalendarEvents() {
   try {
     const raw = localStorage.getItem(CALENDAR_EVENTS_STORAGE_KEY);
@@ -128,9 +178,9 @@ function loadCalendarEvents() {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     const clean = {};
     for (const [key, value] of Object.entries(parsed)) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(key) && typeof value === "string" && value.trim()) {
-        clean[key] = value.trim().slice(0, 80);
-      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+      const items = normalizeCalendarDayItems(value);
+      if (items.length > 0) clean[key] = items;
     }
     return clean;
   } catch (error) {
@@ -153,12 +203,27 @@ function saveCalendarEvents() {
 
 function dispatchCalendarEventsUpdated() {
   const todayKey = getDateKey(new Date());
-  const todayText = calendarEvents[todayKey] ?? "";
+  const todayItems = calendarEvents[todayKey] ?? [];
+  const pendingItems = todayItems.filter((item) => !item.done);
+  const eventDates = Object.keys(calendarEvents).filter(
+    (key) => Array.isArray(calendarEvents[key]) && calendarEvents[key].length > 0,
+  );
+  let todayText = "";
+  if (pendingItems.length > 0) {
+    const preview = pendingItems.slice(0, 2).map((item) => `• ${item.text}`);
+    if (pendingItems.length > 2) preview.push(`และอีก ${pendingItems.length - 2} รายการ`);
+    todayText = preview.join("\n");
+  } else if (todayItems.length > 0) {
+    todayText = "ทำนัดหมายวันนี้ครบแล้ว ✓";
+  }
+
   document.dispatchEvent(
     new CustomEvent("morningnote:calendar-events-updated", {
       detail: {
-        hasTodayEvent: Boolean(todayText),
+        hasTodayEvent: todayItems.length > 0,
+        hasPendingTodayEvent: pendingItems.length > 0,
         todayText,
+        eventDates,
       },
     }),
   );
@@ -188,7 +253,7 @@ function getYouTubeVideoId(value) {
   if (host === "youtu.be" || host === "www.youtu.be") {
     videoId = url.pathname.split("/").filter(Boolean)[0] ?? null;
   } else if (youtubeHosts.has(host)) {
-    if (url.pathname === "/watch") {
+    if (url.pathname === "/watch" || url.pathname === "/watch/") {
       videoId = url.searchParams.get("v");
     } else {
       videoId = url.pathname.match(/^\/(?:embed|live|shorts)\/([^/]+)/)?.[1] ?? null;
@@ -200,11 +265,12 @@ function getYouTubeVideoId(value) {
 
 function openVideoPlayer(event) {
   const { propId, videoUrl } = event.detail ?? {};
-  if (typeof propId !== "string") return;
+  if (typeof propId !== "string" || videoDialog.open) return;
 
   activeVideoPropId = propId;
   videoReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   videoUrlInput.value = typeof videoUrl === "string" ? videoUrl : "";
+  clearVideoButton.hidden = !videoUrlInput.value.trim();
   videoPlayerHint.textContent = videoUrlInput.value
     ? "ลิงก์ที่บันทึกไว้พร้อมเล่นแล้ว"
     : "รองรับลิงก์ YouTube, youtu.be และ Shorts";
@@ -220,7 +286,8 @@ function closeVideoPlayer() {
 }
 
 function updateEmptyState() {
-  emptyState.hidden = notes.length > 0 || propsLayer.childElementCount > 0;
+  const hasVisibleNotes = notes.some((note) => !note.archived);
+  emptyState.hidden = hasVisibleNotes || propsLayer.childElementCount > 0;
 }
 
 new MutationObserver(updateEmptyState).observe(propsLayer, { childList: true });
@@ -242,6 +309,7 @@ function isValidNote(note) {
     note !== null &&
     typeof note === "object" &&
     typeof note.id === "string" &&
+    note.id.trim() !== "" &&
     typeof note.content === "string" &&
     Number.isFinite(note.x) &&
     Number.isFinite(note.y) &&
@@ -265,7 +333,11 @@ function loadNotes() {
         : getDefaultStyleId(note.id),
       x: Math.max(EDGE_PADDING, note.x),
       y: Math.max(EDGE_PADDING, note.y),
+      nx: Number.isFinite(note.nx) ? clamp01(note.nx) : null,
+      ny: Number.isFinite(note.ny) ? clamp01(note.ny) : null,
       zIndex: Math.max(1, Math.floor(note.zIndex)),
+      checklist: normalizeChecklist(note.checklist),
+      archived: note.archived === true,
     }));
   } catch (error) {
     console.error("Could not load saved notes.", error);
@@ -417,7 +489,11 @@ function normalizeWorkspaceBackup(data) {
         : getDefaultStyleId(note.id),
       x: Math.max(EDGE_PADDING, note.x),
       y: Math.max(EDGE_PADDING, note.y),
+      nx: Number.isFinite(note.nx) ? clamp01(note.nx) : null,
+      ny: Number.isFinite(note.ny) ? clamp01(note.ny) : null,
       zIndex: Math.max(1, Math.floor(note.zIndex)),
+      checklist: normalizeChecklist(note.checklist),
+      archived: note.archived === true,
     };
   });
 
@@ -450,7 +526,10 @@ function normalizeWorkspaceBackup(data) {
       type: prop.type,
       x: prop.x,
       y: prop.y,
-      s: Math.min(1.6, Math.max(0.12, prop.s)),
+      nx: Number.isFinite(prop.nx) ? prop.nx : null,
+      ny: Number.isFinite(prop.ny) ? prop.ny : null,
+      ns: Number.isFinite(prop.ns) && prop.ns > 0 ? prop.ns : null,
+      s: Math.min(5, Math.max(0.05, prop.s)),
       z: Math.max(1, Math.floor(prop.z)),
       flip: prop.flip === true,
       videoUrl: videoId ? `https://www.youtube.com/watch?v=${videoId}` : "",
@@ -466,9 +545,9 @@ function normalizeWorkspaceBackup(data) {
   if (data.calendarEvents && typeof data.calendarEvents === "object" && !Array.isArray(data.calendarEvents)) {
     normalizedEvents = {};
     for (const [key, value] of Object.entries(data.calendarEvents)) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(key) && typeof value === "string" && value.trim()) {
-        normalizedEvents[key] = value.trim().slice(0, 80);
-      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+      const items = normalizeCalendarDayItems(value);
+      if (items.length > 0) normalizedEvents[key] = items;
     }
   }
 
@@ -575,6 +654,7 @@ function downloadWorkspaceBackup() {
 }
 
 function openWorkspaceMenu() {
+  if (workspaceMenuDialog.open) return;
   workspaceMenuReturnFocus =
     document.activeElement instanceof HTMLElement ? document.activeElement : null;
   workspaceMenuDialog.showModal();
@@ -629,8 +709,57 @@ async function readWorkspaceBackupFile() {
   }
 }
 
-function idleFocusTimer() {
-  return { status: "idle", remainingMs: FOCUS_TIMER_DURATION_MS, endsAt: 0 };
+function idleFocusTimer(durationMs = FOCUS_TIMER_DURATION_MS, mode = "focus") {
+  return { status: "idle", remainingMs: durationMs, endsAt: 0, durationMs, mode };
+}
+
+function initializeFocusSoundPreference() {
+  try {
+    focusTimerSoundToggle.checked = localStorage.getItem(FOCUS_SOUND_STORAGE_KEY) !== "false";
+  } catch {
+    focusTimerSoundToggle.checked = true;
+  }
+}
+
+function primeFocusAudio() {
+  if (!focusTimerSoundToggle.checked) return;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  try {
+    if (!focusAudioContext) focusAudioContext = new AudioCtx();
+    if (focusAudioContext.state === "suspended") focusAudioContext.resume().catch(() => {});
+  } catch {
+    // Ignore audio initialization failures.
+  }
+}
+
+function playFocusCompleteChime() {
+  if (!focusTimerSoundToggle.checked) return;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  try {
+    if (!focusAudioContext) focusAudioContext = new AudioCtx();
+    if (focusAudioContext.state === "suspended") focusAudioContext.resume().catch(() => {});
+    const ctx = focusAudioContext;
+    const now = ctx.currentTime;
+    const notesHz = [523.25, 659.25, 783.99];
+    notesHz.forEach((freq, idx) => {
+      const start = now + idx * 0.16;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.14, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.48);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.5);
+    });
+  } catch {
+    // Ignore playback failures when audio is blocked by browser policy.
+  }
 }
 
 function loadFocusTimer() {
@@ -639,6 +768,14 @@ function loadFocusTimer() {
     if (raw === null) return idleFocusTimer();
 
     const saved = JSON.parse(raw);
+    const durationMs =
+      Number.isFinite(saved?.durationMs) &&
+      saved.durationMs >= 60_000 &&
+      saved.durationMs <= 120 * 60_000
+        ? saved.durationMs
+        : FOCUS_TIMER_DURATION_MS;
+    const mode = saved?.mode === "break" ? "break" : "focus";
+
     if (
       saved?.status === "running" &&
       Number.isFinite(saved.endsAt) &&
@@ -647,25 +784,25 @@ function loadFocusTimer() {
       const remainingMs = Math.max(0, saved.endsAt - Date.now());
       if (remainingMs === 0) {
         focusTimerExpiredOnLoad = true;
-        return { status: "completed", remainingMs: 0, endsAt: 0 };
+        return { status: "completed", remainingMs: 0, endsAt: 0, durationMs, mode };
       }
-      return { status: "running", remainingMs, endsAt: saved.endsAt };
+      return { status: "running", remainingMs, endsAt: saved.endsAt, durationMs, mode };
     }
 
     if (
       saved?.status === "paused" &&
       Number.isFinite(saved.remainingMs) &&
       saved.remainingMs > 0 &&
-      saved.remainingMs <= FOCUS_TIMER_DURATION_MS
+      saved.remainingMs <= durationMs
     ) {
-      return { status: "paused", remainingMs: saved.remainingMs, endsAt: 0 };
+      return { status: "paused", remainingMs: saved.remainingMs, endsAt: 0, durationMs, mode };
     }
 
     if (saved?.status === "completed") {
-      return { status: "completed", remainingMs: 0, endsAt: 0 };
+      return { status: "completed", remainingMs: 0, endsAt: 0, durationMs, mode };
     }
 
-    if (saved?.status === "idle") return idleFocusTimer();
+    if (saved?.status === "idle") return idleFocusTimer(durationMs, mode);
     throw new Error("Saved focus timer has an invalid format.");
   } catch (error) {
     console.error("Could not load focus timer.", error);
@@ -700,6 +837,8 @@ function formatFocusTimer(ms) {
 function renderFocusTimer() {
   const remainingMs = focusTimerRemainingMs();
   const display = formatFocusTimer(remainingMs);
+  const minutes = Math.round((focusTimer.durationMs ?? FOCUS_TIMER_DURATION_MS) / 60_000);
+  const isBreak = focusTimer.mode === "break";
   focusTimerDisplay.textContent = display;
   focusTimerToggle.textContent =
     focusTimer.status === "running"
@@ -708,16 +847,31 @@ function renderFocusTimer() {
         ? "เริ่มต่อ"
         : focusTimer.status === "completed"
           ? "เริ่มใหม่"
-          : "เริ่มโฟกัส";
+          : isBreak
+            ? "เริ่มพัก"
+            : "เริ่มโฟกัส";
   focusTimerReset.disabled = focusTimer.status === "idle";
   focusTimerMessage.textContent =
     focusTimer.status === "running"
-      ? "กำลังโฟกัส ทำทีละอย่างนะ"
+      ? isBreak
+        ? "กำลังพักสายตา ผ่อนคลายสักครู่นะ"
+        : "กำลังโฟกัส ทำทีละอย่างนะ"
       : focusTimer.status === "paused"
         ? "พักตัวจับเวลาไว้ชั่วคราว"
         : focusTimer.status === "completed"
-          ? "ครบเวลาแล้ว พักสายตาสักครู่"
-          : "ตั้งใจทำงาน 25 นาที แล้วพักสายตาสักหน่อย";
+          ? isBreak
+            ? "ครบเวลาพักแล้ว กลับมาลุยต่อกัน!"
+            : "ครบเวลาแล้ว พักสายตาสักครู่"
+          : isBreak
+            ? `พักสายตา ${minutes} นาที ยืดเส้นยืดสายกันนะ`
+            : `ตั้งใจทำงาน ${minutes} นาที แล้วพักสายตาสักหน่อย`;
+
+  focusTimerPresets?.querySelectorAll(".focus-preset-btn").forEach((button) => {
+    const isActive =
+      Number(button.dataset.minutes) === minutes &&
+      (button.dataset.mode || "focus") === focusTimer.mode;
+    button.setAttribute("aria-pressed", String(isActive));
+  });
 
   document.dispatchEvent(
     new CustomEvent("morningnote:focus-timer-display", {
@@ -728,9 +882,16 @@ function renderFocusTimer() {
   );
 }
 
+function selectFocusPreset(minutes, mode = "focus") {
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 120) return;
+  focusTimer = idleFocusTimer(minutes * 60 * 1000, mode === "break" ? "break" : "focus");
+  persistFocusTimer();
+  renderFocusTimer();
+}
+
 function openFocusTimer(event) {
   const { propId } = event.detail ?? {};
-  if (typeof propId !== "string") return;
+  if (typeof propId !== "string" || focusTimerDialog.open) return;
 
   focusTimerReturnFocus =
     document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -756,8 +917,9 @@ function toggleFocusTimer() {
     focusTimer.remainingMs = remainingMs;
     focusTimer.endsAt = 0;
   } else {
-    const remainingMs =
-      focusTimer.status === "paused" ? focusTimer.remainingMs : FOCUS_TIMER_DURATION_MS;
+    primeFocusAudio();
+    const durationMs = focusTimer.durationMs ?? FOCUS_TIMER_DURATION_MS;
+    const remainingMs = focusTimer.status === "paused" ? focusTimer.remainingMs : durationMs;
     focusTimer.status = "running";
     focusTimer.remainingMs = remainingMs;
     focusTimer.endsAt = Date.now() + remainingMs;
@@ -768,21 +930,29 @@ function toggleFocusTimer() {
 }
 
 function completeFocusTimer() {
+  const isBreak = focusTimer.mode === "break";
   focusTimer.status = "completed";
   focusTimer.remainingMs = 0;
   focusTimer.endsAt = 0;
-  if (persistFocusTimer()) showStatus("โฟกัสครบแล้ว พักสายตาสักครู่นะ");
+  playFocusCompleteChime();
+  if (persistFocusTimer()) {
+    showStatus(isBreak ? "ครบเวลาพักแล้ว กลับมาลุยต่อกัน!" : "โฟกัสครบแล้ว พักสายตาสักครู่นะ");
+  }
   renderFocusTimer();
 }
 
 function resetFocusTimer() {
-  focusTimer = idleFocusTimer();
+  focusTimer = idleFocusTimer(
+    focusTimer.durationMs ?? FOCUS_TIMER_DURATION_MS,
+    focusTimer.mode ?? "focus",
+  );
   persistFocusTimer();
   renderFocusTimer();
 }
 
 function updateFocusTimer() {
-  if (focusTimer.status === "running" && focusTimerRemainingMs() === 0) {
+  if (focusTimer.status !== "running") return;
+  if (focusTimerRemainingMs() === 0) {
     completeFocusTimer();
     return;
   }
@@ -807,14 +977,47 @@ function getBoardSize() {
   return { width: board.clientWidth, height: board.clientHeight };
 }
 
-function clampNote(note, element) {
+function getNoteAvailableRange(element) {
   const { width, height } = getBoardSize();
-  note.x = Math.min(Math.max(EDGE_PADDING, width - element.offsetWidth - EDGE_PADDING), Math.max(EDGE_PADDING, note.x));
-  note.y = Math.min(Math.max(EDGE_PADDING, height - element.offsetHeight - EDGE_PADDING), Math.max(EDGE_PADDING, note.y));
+  const elemW = element?.offsetWidth || NOTE_WIDTH;
+  const elemH = element?.offsetHeight || NOTE_HEIGHT;
+  return {
+    width,
+    height,
+    availW: Math.max(0, width - elemW - EDGE_PADDING * 2),
+    availH: Math.max(0, height - elemH - EDGE_PADDING * 2),
+  };
+}
+
+function syncNoteNormalizedPosition(note, element) {
+  const { width, height, availW, availH } = getNoteAvailableRange(element);
+  if (width <= 0 || height <= 0) return;
+  note.nx = availW > 0 ? clamp01((note.x - EDGE_PADDING) / availW) : 0;
+  note.ny = availH > 0 ? clamp01((note.y - EDGE_PADDING) / availH) : 0;
+}
+
+function clampNote(note, element) {
+  const { width, height, availW, availH } = getNoteAvailableRange(element);
+  if (width <= 0 || height <= 0) return;
+  note.x = Math.min(EDGE_PADDING + availW, Math.max(EDGE_PADDING, note.x));
+  note.y = Math.min(EDGE_PADDING + availH, Math.max(EDGE_PADDING, note.y));
+}
+
+function applyNoteResponsivePosition(note, element) {
+  const { width, height, availW, availH } = getNoteAvailableRange(element);
+  if (width <= 0 || height <= 0) return;
+  if (Number.isFinite(note.nx) && Number.isFinite(note.ny)) {
+    note.x = Math.round(EDGE_PADDING + clamp01(note.nx) * availW);
+    note.y = Math.round(EDGE_PADDING + clamp01(note.ny) * availH);
+  } else {
+    clampNote(note, element);
+    syncNoteNormalizedPosition(note, element);
+  }
 }
 
 function renderNotes() {
-  notesContainer.replaceChildren(...notes.map(createNoteElement));
+  const activeNotes = notes.filter((note) => !note.archived);
+  notesContainer.replaceChildren(...activeNotes.map(createNoteElement));
   updateEmptyState();
 }
 
@@ -822,26 +1025,65 @@ function getNoteTitle(note) {
   const title = note.title.trim();
   if (title) return title;
   const firstLine = note.content.trim().split(/\r?\n/, 1)[0].trim();
-  return firstLine || "ไม่มีหัวข้อ";
+  if (firstLine) return firstLine;
+  const firstCheck = note.checklist?.[0]?.text?.trim();
+  return firstCheck || "ไม่มีหัวข้อ";
+}
+
+function getNoteChecklistSummary(note) {
+  const items = Array.isArray(note.checklist) ? note.checklist : [];
+  if (items.length === 0) return "";
+  const doneCount = items.filter((item) => item.done).length;
+  return `${doneCount}/${items.length}`;
+}
+
+function getNoteBubbleText(note) {
+  const title = getNoteTitle(note);
+  const progress = getNoteChecklistSummary(note);
+  return progress ? `${title} (${progress})` : title;
+}
+
+function updateNoteSearchTabs() {
+  const activeCount = notes.filter((note) => !note.archived).length;
+  const archivedCount = notes.filter((note) => note.archived).length;
+  noteSearchTabs?.querySelectorAll(".note-search-tab").forEach((tab) => {
+    const isActive = tab.dataset.filter === noteSearchFilter;
+    tab.classList.toggle("is-active", isActive);
+    tab.setAttribute("aria-selected", String(isActive));
+    if (tab.dataset.filter === "active") tab.textContent = `บนบอร์ด (${activeCount})`;
+    else tab.textContent = `เก็บในคลัง (${archivedCount})`;
+  });
 }
 
 function renderNoteSearchResults() {
+  updateNoteSearchTabs();
   const query = noteSearchInput.value.trim().toLocaleLowerCase();
+  const isArchivedTab = noteSearchFilter === "archived";
+  const pool = notes.filter((note) => Boolean(note.archived) === isArchivedTab);
   noteSearchResults.replaceChildren();
 
-  if (!query) {
-    noteSearchHint.textContent = notes.length
-      ? "พิมพ์คำค้นเพื่อค้นจากหัวข้อหรือรายละเอียด"
-      : "ยังไม่มีโน้ตให้ค้นหา";
-    return;
-  }
+  const matches = query
+    ? pool.filter((note) => {
+        const checklistText = (note.checklist ?? []).map((item) => item.text).join("\n");
+        return `${note.title}\n${note.content}\n${checklistText}`
+          .toLocaleLowerCase()
+          .includes(query);
+      })
+    : pool;
 
-  const matches = notes.filter((note) =>
-    `${note.title}\n${note.content}`.toLocaleLowerCase().includes(query),
-  );
-  noteSearchHint.textContent = matches.length
-    ? `พบ ${matches.length} รายการ`
-    : "ไม่พบโน้ตที่ตรงกับคำค้น";
+  if (!query) {
+    noteSearchHint.textContent = pool.length
+      ? isArchivedTab
+        ? `โน้ตในคลังทั้งหมด ${pool.length} รายการ`
+        : `โน้ตบนบอร์ดทั้งหมด ${pool.length} รายการ`
+      : isArchivedTab
+        ? "ยังไม่มีโน้ตที่เก็บเข้าคลัง"
+        : "ยังไม่มีโน้ตบนบอร์ด";
+  } else {
+    noteSearchHint.textContent = matches.length
+      ? `พบ ${matches.length} รายการ`
+      : "ไม่พบโน้ตที่ตรงกับคำค้น";
+  }
 
   noteSearchResults.replaceChildren(
     ...matches.map((note) => {
@@ -855,24 +1097,40 @@ function renderNoteSearchResults() {
       button.dataset.noteId = note.id;
 
       const title = document.createElement("strong");
-      title.textContent = getNoteTitle(note);
+      title.textContent = getNoteBubbleText(note);
       const excerpt = document.createElement("span");
       const content = note.content.trim().replace(/\s+/g, " ");
-      const contentMatch = content.toLocaleLowerCase().indexOf(query);
+      const checklistPreview = (note.checklist ?? [])
+        .map((c) => `${c.done ? "✓" : "○"} ${c.text}`)
+        .join(" · ");
+      const previewSource = content || checklistPreview;
+      const contentMatch = query ? previewSource.toLocaleLowerCase().indexOf(query) : -1;
       const excerptStart = contentMatch > 40 ? contentMatch - 40 : 0;
-      const excerptEnd = Math.min(content.length, excerptStart + 110);
-      excerpt.textContent = content
-        ? `${excerptStart > 0 ? "…" : ""}${content.slice(excerptStart, excerptEnd)}${excerptEnd < content.length ? "…" : ""}`
+      const excerptEnd = Math.min(previewSource.length, excerptStart + 110);
+      excerpt.textContent = previewSource
+        ? `${excerptStart > 0 ? "…" : ""}${previewSource.slice(excerptStart, excerptEnd)}${excerptEnd < previewSource.length ? "…" : ""}`
         : "เปิดโน้ตนี้เพื่อดูรายละเอียด";
 
       button.append(title, excerpt);
       item.append(button);
+
+      if (note.archived) {
+        const restoreBtn = document.createElement("button");
+        restoreBtn.type = "button";
+        restoreBtn.className = "note-search-restore-button";
+        restoreBtn.dataset.restoreNoteId = note.id;
+        restoreBtn.textContent = "นำกลับ";
+        restoreBtn.setAttribute("aria-label", `นำโน้ต ${getNoteTitle(note)} กลับขึ้นบอร์ด`);
+        item.append(restoreBtn);
+      }
       return item;
     }),
   );
 }
 
-function openNoteSearch() {
+function openNoteSearch(filter = "active") {
+  if (noteSearchDialog.open) return;
+  noteSearchFilter = filter === "archived" ? "archived" : "active";
   noteSearchInput.value = "";
   renderNoteSearchResults();
   noteSearchDialog.showModal();
@@ -880,6 +1138,10 @@ function openNoteSearch() {
 }
 
 function focusSearchResult(note) {
+  if (note.archived) {
+    openNoteEditor(note.id, false);
+    return;
+  }
   const element = notesContainer.querySelector(`[data-note-id="${CSS.escape(note.id)}"]`);
   if (!element) return;
 
@@ -907,7 +1169,7 @@ function createNoteElement(note) {
 
   const titleBubble = document.createElement("span");
   titleBubble.className = "note-title-bubble";
-  titleBubble.textContent = getNoteTitle(note);
+  titleBubble.textContent = getNoteBubbleText(note);
   titleBubble.setAttribute("aria-hidden", "true");
   element.addEventListener("pointerenter", () => element.classList.add("is-title-hovered"));
   element.addEventListener("pointerleave", () => element.classList.remove("is-title-hovered"));
@@ -916,14 +1178,29 @@ function createNoteElement(note) {
 
   const grip = document.createElement("div");
   grip.className = "note-grip";
-  grip.setAttribute("aria-label", "ลากเพื่อย้ายโน้ต");
-  grip.title = "ลากจากหมุดเพื่อย้ายโน้ต";
+  grip.setAttribute("aria-hidden", "true");
+  grip.title = "ลากเพื่อย้ายโน้ต";
 
   const openButton = document.createElement("button");
   openButton.className = "note-open-button";
   openButton.type = "button";
-  openButton.setAttribute("aria-label", `เปิดโน้ต: ${getNoteTitle(note)}`);
-  openButton.addEventListener("click", () => openNoteEditor(note.id));
+  openButton.setAttribute(
+    "aria-label",
+    `เปิดโน้ต: ${getNoteBubbleText(note)} — ลากเพื่อย้าย หรือกด Delete เพื่อลบ`,
+  );
+  openButton.addEventListener("click", () => {
+    if (performance.now() < noteJustDraggedUntil) {
+      noteJustDraggedUntil = 0;
+      return;
+    }
+    openNoteEditor(note.id);
+  });
+  openButton.addEventListener("keydown", (event) => {
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      deleteNote(note.id);
+    }
+  });
 
   const paper = new Image();
   paper.className = "note-prop-image";
@@ -932,27 +1209,39 @@ function createNoteElement(note) {
   paper.draggable = false;
   openButton.append(paper);
 
-  grip.addEventListener("pointerdown", (event) => startDragging(event, note, element, grip));
+  element.addEventListener("pointerdown", (event) => startDragging(event, note, element));
   element.append(titleBubble, grip, openButton);
   return element;
 }
 
-function startDragging(event, note, element, grip) {
-  if (event.button !== 0 || event.target.closest("button")) return;
+function startDragging(event, note, element) {
+  if (event.button !== 0) return;
 
-  event.preventDefault();
   const boardRect = board.getBoundingClientRect();
   const pointerOffsetX = event.clientX - boardRect.left - note.x;
   const pointerOffsetY = event.clientY - boardRect.top - note.y;
-  element.classList.add("is-dragging");
-  board.classList.add("is-note-dragging");
-
-  note.zIndex = ++topZIndex;
-  element.style.zIndex = String(note.zIndex);
-  grip.setPointerCapture(event.pointerId);
+  const startX = event.clientX;
+  const startY = event.clientY;
+  let didDrag = false;
 
   function moveNote(moveEvent) {
     if (moveEvent.pointerId !== event.pointerId) return;
+    if (!didDrag) {
+      if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < NOTE_DRAG_START) {
+        return;
+      }
+      didDrag = true;
+      element.classList.add("is-dragging");
+      board.classList.add("is-note-dragging");
+      scene.classList.add("is-dragging-active");
+      note.zIndex = ++topZIndex;
+      element.style.zIndex = String(note.zIndex);
+      try {
+        element.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable.
+      }
+    }
     note.x = moveEvent.clientX - boardRect.left - pointerOffsetX;
     note.y = moveEvent.clientY - boardRect.top - pointerOffsetY;
     element.style.left = `${note.x}px`;
@@ -968,7 +1257,10 @@ function startDragging(event, note, element, grip) {
     window.removeEventListener("pointercancel", finishDragging);
     element.classList.remove("is-dragging");
     board.classList.remove("is-note-dragging");
-    scene.classList.remove("is-delete-target");
+    scene.classList.remove("is-dragging-active", "is-delete-target");
+
+    if (!didDrag) return;
+    noteJustDraggedUntil = performance.now() + 350;
 
     if (upEvent.type !== "pointercancel" && isUnderDesk(upEvent.clientX, upEvent.clientY)) {
       deleteNote(note.id);
@@ -976,6 +1268,7 @@ function startDragging(event, note, element, grip) {
     }
 
     clampNote(note, element);
+    syncNoteNormalizedPosition(note, element);
     element.style.left = `${note.x}px`;
     element.style.top = `${note.y}px`;
     saveNotes();
@@ -1005,7 +1298,10 @@ function deleteNote(noteId) {
   renderNotes();
   normalizeNotePositions(false);
   if (saveNotes()) {
-    const snapshot = { ...deletedNote };
+    const snapshot = {
+      ...deletedNote,
+      checklist: (deletedNote.checklist ?? []).map((item) => ({ ...item })),
+    };
     showStatus("จบไปแล้วอีก 1 งาน เก่งมาก", () => restoreNote(snapshot));
   }
 }
@@ -1017,16 +1313,84 @@ function restoreNote(note) {
   if (normalizeNotePositions()) showStatus("กู้คืนโน้ตแล้ว");
 }
 
+function setNoteArchived(noteId, archived) {
+  const target = notes.find((note) => note.id === noteId);
+  if (!target) return;
+  const previousArchived = Boolean(target.archived);
+  if (previousArchived === archived) return;
+
+  target.archived = archived;
+  if (!archived) target.zIndex = ++topZIndex;
+  renderNotes();
+  normalizeNotePositions(false);
+  if (saveNotes()) {
+    showStatus(
+      archived ? "เก็บโน้ตเข้าคลังแล้ว" : "นำโน้ตกลับขึ้นบอร์ดแล้ว",
+      () => setNoteArchived(noteId, previousArchived),
+    );
+  }
+}
+
 function normalizeNotePositions(persist = true) {
+  const { width, height } = getBoardSize();
+  if (width <= 0 || height <= 0) return true;
   notes.forEach((note) => {
+    if (note.archived) return;
     const element = notesContainer.querySelector(`[data-note-id="${CSS.escape(note.id)}"]`);
     if (element) {
-      clampNote(note, element);
+      applyNoteResponsivePosition(note, element);
       element.style.left = `${note.x}px`;
       element.style.top = `${note.y}px`;
     }
   });
   return persist ? saveNotes() : true;
+}
+
+function renderNoteChecklist() {
+  const doneCount = draftChecklist.filter((item) => item.done).length;
+  noteChecklistProgress.textContent = draftChecklist.length
+    ? `${doneCount}/${draftChecklist.length} เสร็จแล้ว`
+    : "";
+
+  noteChecklistList.replaceChildren(
+    ...draftChecklist.map((item) => {
+      const li = document.createElement("li");
+      li.className = "note-checklist-item";
+      if (item.done) li.classList.add("is-done");
+
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = item.done;
+      checkbox.dataset.checkId = item.id;
+
+      const text = document.createElement("span");
+      text.textContent = item.text;
+      label.append(checkbox, text);
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "note-checklist-remove";
+      removeBtn.dataset.removeCheckId = item.id;
+      removeBtn.setAttribute("aria-label", `ลบรายการ ${item.text}`);
+      removeBtn.textContent = "×";
+
+      li.append(label, removeBtn);
+      return li;
+    }),
+  );
+}
+
+function addDraftChecklistItem() {
+  const text = noteChecklistInput.value.trim().slice(0, 80);
+  if (!text) {
+    noteChecklistInput.focus();
+    return;
+  }
+  draftChecklist.push({ id: crypto.randomUUID(), text, done: false });
+  noteChecklistInput.value = "";
+  renderNoteChecklist();
+  noteChecklistInput.focus();
 }
 
 function updateNoteStyle(styleId) {
@@ -1060,18 +1424,40 @@ function renderNoteStyleOptions() {
 }
 
 function openNoteEditor(noteId, creating = false) {
+  if (noteDialog.open) return;
   const note = notes.find((item) => item.id === noteId);
   if (!note) return;
 
   activeNoteId = noteId;
   isCreatingNote = creating;
   draftStyleId = note.styleId;
+  draftChecklist = (note.checklist ?? []).map((item) => ({ ...item }));
   noteEditorTitle.value = note.title;
   noteEditorText.value = note.content;
+  noteChecklistInput.value = "";
+  archiveNoteButton.hidden = creating;
+  deleteNoteButton.hidden = creating;
+  noteSaveHint.hidden = !creating;
+  if (!creating) {
+    archiveNoteButton.textContent = note.archived ? "นำกลับขึ้นบอร์ด" : "เก็บเข้าคลัง";
+  }
+  renderNoteChecklist();
   renderNoteStyleOptions();
   updateNoteStyle(draftStyleId);
   noteDialog.showModal();
   (creating ? noteEditorTitle : noteEditorText).focus();
+}
+
+function commitDraftToNote(editedNote) {
+  const pendingCheckText = noteChecklistInput.value.trim().slice(0, 80);
+  if (pendingCheckText) {
+    draftChecklist.push({ id: crypto.randomUUID(), text: pendingCheckText, done: false });
+    noteChecklistInput.value = "";
+  }
+  editedNote.title = noteEditorTitle.value.trim();
+  editedNote.content = noteEditorText.value;
+  editedNote.styleId = draftStyleId;
+  editedNote.checklist = draftChecklist.map((item) => ({ ...item }));
 }
 
 function closeNoteEditor(saved) {
@@ -1081,20 +1467,19 @@ function closeNoteEditor(saved) {
   const editedNote = notes.find((note) => note.id === activeNoteId);
   const wasCreating = isCreatingNote;
   if (saved && editedNote) {
-    editedNote.title = noteEditorTitle.value.trim();
-    editedNote.content = noteEditorText.value;
-    editedNote.styleId = draftStyleId;
+    commitDraftToNote(editedNote);
   } else if (wasCreating) {
     notes = notes.filter((note) => note.id !== activeNoteId);
   }
 
   activeNoteId = null;
   isCreatingNote = false;
+  draftChecklist = [];
   noteDialog.close();
   renderNotes();
   normalizeNotePositions();
 
-  if (saved && editedNote) {
+  if (saved && editedNote && !editedNote.archived) {
     notesContainer
       .querySelector(`[data-note-id="${CSS.escape(editedNote.id)}"] .note-open-button`)
       ?.focus({ preventScroll: true });
@@ -1109,7 +1494,8 @@ function closeNoteEditor(saved) {
 
 function createNote(event) {
   editorReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const position = getNotePosition(notes.length);
+  const activeCount = notes.filter((note) => !note.archived).length;
+  const position = getNotePosition(activeCount);
   const sourceStyle = NOTE_STYLES.find((style) => style.propId === event.detail?.propId);
   const note = {
     id: crypto.randomUUID(),
@@ -1117,7 +1503,11 @@ function createNote(event) {
     content: "",
     styleId: sourceStyle?.id ?? NOTE_STYLES[Math.floor(Math.random() * NOTE_STYLES.length)].id,
     ...position,
+    nx: null,
+    ny: null,
     zIndex: ++topZIndex,
+    checklist: [],
+    archived: false,
   };
 
   notes.push(note);
@@ -1126,6 +1516,7 @@ function createNote(event) {
 
 initializeBrandCopyVisibility();
 initializeSceneMode();
+initializeFocusSoundPreference();
 openWorkspaceMenuButton.addEventListener("click", openWorkspaceMenu);
 document.querySelector("#close-workspace-menu").addEventListener("click", closeWorkspaceMenu);
 document.querySelectorAll("[data-scene-option]").forEach((button) => {
@@ -1163,12 +1554,19 @@ restoreBackupInput.addEventListener("change", readWorkspaceBackupFile);
 document.querySelector("#confirm-workspace-restore").addEventListener("click", () => {
   if (!pendingWorkspaceBackup) return;
   if (!replaceWorkspaceData(pendingWorkspaceBackup.notes, pendingWorkspaceBackup.props)) return;
+  let calendarSaved = true;
   if (pendingWorkspaceBackup.calendarEvents) {
+    const previousCalendarEvents = calendarEvents;
     calendarEvents = pendingWorkspaceBackup.calendarEvents;
-    saveCalendarEvents();
+    calendarSaved = saveCalendarEvents();
+    if (!calendarSaved) calendarEvents = previousCalendarEvents;
   }
   resetWorkspaceMenuConfirmations();
-  setWorkspaceMenuStatus("กู้คืนโต๊ะทำงานแล้ว");
+  setWorkspaceMenuStatus(
+    calendarSaved
+      ? "กู้คืนโต๊ะทำงานแล้ว"
+      : "กู้คืนโน้ตและพร็อพแล้ว แต่บันทึกนัดหมายปฏิทินไม่สำเร็จ",
+  );
 });
 document.querySelector("#cancel-workspace-restore").addEventListener("click", () => {
   restoreConfirmation.hidden = true;
@@ -1195,6 +1593,8 @@ document.querySelector("#cancel-clear-workspace").addEventListener("click", () =
 });
 noteSearchButton.addEventListener("click", closeWorkspaceMenuForAction);
 captureWorkspaceButton.addEventListener("click", closeWorkspaceMenuForAction);
+document.querySelector("#open-tutorial")?.addEventListener("click", closeWorkspaceMenuForAction);
+document.querySelector("#open-install-guide")?.addEventListener("click", closeWorkspaceMenuForAction);
 
 const THAI_MONTHS_FULL = [
   "มกราคม",
@@ -1231,6 +1631,7 @@ function renderCalendarDialog() {
       gridStart.getDate() + i,
     );
     const key = getDateKey(cellDate);
+    const dayItems = calendarEvents[key] ?? [];
     const isOutside = cellDate.getMonth() !== calendarViewMonth;
     const button = document.createElement("button");
     button.type = "button";
@@ -1238,12 +1639,15 @@ function renderCalendarDialog() {
     if (isOutside) button.classList.add("is-outside");
     if (key === todayKey) button.classList.add("is-today");
     if (key === calendarSelectedDateKey) button.classList.add("is-selected");
-    if (calendarEvents[key]) button.classList.add("has-event");
+    if (dayItems.length > 0) {
+      button.classList.add("has-event");
+      if (dayItems.every((item) => item.done)) button.classList.add("is-all-done");
+    }
     button.dataset.dateKey = key;
     button.textContent = String(cellDate.getDate());
     button.setAttribute(
       "aria-label",
-      `${cellDate.getDate()} ${THAI_MONTHS_FULL[cellDate.getMonth()]} ${cellDate.getFullYear() + 543}${calendarEvents[key] ? ` — ${calendarEvents[key]}` : ""}`,
+      `${cellDate.getDate()} ${THAI_MONTHS_FULL[cellDate.getMonth()]} ${cellDate.getFullYear() + 543}${dayItems.length ? ` — ${dayItems.length} รายการ` : ""}`,
     );
     button.setAttribute("aria-pressed", String(key === calendarSelectedDateKey));
     cells.push(button);
@@ -1251,14 +1655,48 @@ function renderCalendarDialog() {
   calendarGrid.replaceChildren(...cells);
 
   calendarSelectedLabel.textContent = formatThaiDateLabel(calendarSelectedDateKey);
-  const currentEvent = calendarEvents[calendarSelectedDateKey] ?? "";
-  calendarEventInput.value = currentEvent;
-  calendarDeleteEventButton.hidden = !currentEvent;
+  const selectedItems = calendarEvents[calendarSelectedDateKey] ?? [];
+  calendarDeleteEventButton.hidden = selectedItems.length === 0;
+
+  if (selectedItems.length === 0) {
+    const emptyItem = document.createElement("li");
+    emptyItem.className = "calendar-event-empty";
+    emptyItem.textContent = "ยังไม่มีนัดหมายในวันนี้";
+    calendarEventList.replaceChildren(emptyItem);
+  } else {
+    calendarEventList.replaceChildren(
+      ...selectedItems.map((item) => {
+        const li = document.createElement("li");
+        li.className = "calendar-event-item";
+        if (item.done) li.classList.add("is-done");
+
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = item.done;
+        checkbox.dataset.eventId = item.id;
+
+        const text = document.createElement("span");
+        text.textContent = item.text;
+        label.append(checkbox, text);
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "calendar-event-remove";
+        removeBtn.dataset.removeEventId = item.id;
+        removeBtn.setAttribute("aria-label", `ลบรายการ ${item.text}`);
+        removeBtn.textContent = "×";
+
+        li.append(label, removeBtn);
+        return li;
+      }),
+    );
+  }
 }
 
 function openCalendarDialog(event) {
   const { propId } = event.detail ?? {};
-  if (typeof propId !== "string") return;
+  if (typeof propId !== "string" || calendarDialog.open) return;
 
   const now = new Date();
   calendarViewYear = now.getFullYear();
@@ -1325,7 +1763,7 @@ function loadImageElement(src) {
 
 async function openPhotoFrameDialog(event) {
   const { propId, photoDataUrl, photoPixelate, photoCaption } = event.detail ?? {};
-  if (typeof propId !== "string") return;
+  if (typeof propId !== "string" || photoFrameDialog.open) return;
 
   activePhotoPropId = propId;
   photoFrameReturnFocus =
@@ -1337,16 +1775,20 @@ async function openPhotoFrameDialog(event) {
   photoFrameFileInput.value = "";
   updatePhotoFramePreview();
 
-  if (draftPhotoDataUrl) {
-    try {
-      draftPhotoSourceImage = await loadImageElement(draftPhotoDataUrl);
-    } catch {
-      draftPhotoSourceImage = null;
-    }
-  }
-
   photoFrameDialog.showModal();
   document.querySelector("#choose-photo-frame-file").focus();
+
+  if (draftPhotoDataUrl) {
+    const initialDataUrl = draftPhotoDataUrl;
+    try {
+      const loadedImage = await loadImageElement(initialDataUrl);
+      if (activePhotoPropId === propId && draftPhotoDataUrl === initialDataUrl && !draftPhotoSourceImage) {
+        draftPhotoSourceImage = loadedImage;
+      }
+    } catch {
+      if (activePhotoPropId === propId) draftPhotoSourceImage = null;
+    }
+  }
 }
 
 function closePhotoFrameDialog() {
@@ -1363,6 +1805,20 @@ document.addEventListener("morningnote:open-focus-timer", openFocusTimer);
 document.addEventListener("morningnote:open-calendar", openCalendarDialog);
 document.addEventListener("morningnote:open-photo-frame", openPhotoFrameDialog);
 document.addEventListener("morningnote:request-calendar-events", dispatchCalendarEventsUpdated);
+focusTimerPresets?.addEventListener("click", (event) => {
+  const button = event.target.closest(".focus-preset-btn");
+  if (!button) return;
+  selectFocusPreset(Number(button.dataset.minutes), button.dataset.mode || "focus");
+});
+focusTimerSoundToggle?.addEventListener("change", () => {
+  const enabled = focusTimerSoundToggle.checked;
+  if (enabled) primeFocusAudio();
+  try {
+    localStorage.setItem(FOCUS_SOUND_STORAGE_KEY, String(enabled));
+  } catch {
+    // Ignore storage errors.
+  }
+});
 focusTimerToggle.addEventListener("click", toggleFocusTimer);
 focusTimerReset.addEventListener("click", resetFocusTimer);
 focusTimerDialog.addEventListener("close", closeFocusTimer);
@@ -1396,6 +1852,16 @@ videoForm.addEventListener("submit", (event) => {
   );
   videoDialog.close();
 });
+clearVideoButton?.addEventListener("click", () => {
+  if (!activeVideoPropId) return;
+  document.dispatchEvent(
+    new CustomEvent("morningnote:update-prop-video", {
+      detail: { propId: activeVideoPropId, videoUrl: "", videoId: "" },
+    }),
+  );
+  videoDialog.close();
+  showStatus("ปิดคลิปบนจอคอมแล้ว");
+});
 document.querySelector("#close-video").addEventListener("click", () => videoDialog.close());
 videoDialog.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
@@ -1405,6 +1871,50 @@ videoDialog.addEventListener("keydown", (event) => {
 videoDialog.addEventListener("close", closeVideoPlayer);
 videoDialog.addEventListener("click", (event) => {
   if (event.target === videoDialog) videoDialog.close();
+});
+addNoteChecklistButton?.addEventListener("click", addDraftChecklistItem);
+noteChecklistInput?.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  addDraftChecklistItem();
+});
+noteChecklistList?.addEventListener("change", (event) => {
+  const checkbox = event.target.closest('input[type="checkbox"][data-check-id]');
+  if (!checkbox) return;
+  const item = draftChecklist.find((entry) => entry.id === checkbox.dataset.checkId);
+  if (!item) return;
+  item.done = checkbox.checked;
+  renderNoteChecklist();
+});
+noteChecklistList?.addEventListener("click", (event) => {
+  const removeBtn = event.target.closest("[data-remove-check-id]");
+  if (!removeBtn) return;
+  draftChecklist = draftChecklist.filter((entry) => entry.id !== removeBtn.dataset.removeCheckId);
+  renderNoteChecklist();
+});
+archiveNoteButton?.addEventListener("click", () => {
+  if (activeNoteId === null || isCreatingNote) return;
+  const noteId = activeNoteId;
+  const editedNote = notes.find((note) => note.id === noteId);
+  if (!editedNote) return;
+  commitDraftToNote(editedNote);
+  const nextArchived = !editedNote.archived;
+  activeNoteId = null;
+  isCreatingNote = false;
+  draftChecklist = [];
+  noteDialog.close();
+  setNoteArchived(noteId, nextArchived);
+  editorReturnFocus = null;
+});
+deleteNoteButton?.addEventListener("click", () => {
+  if (activeNoteId === null || isCreatingNote) return;
+  const noteId = activeNoteId;
+  activeNoteId = null;
+  isCreatingNote = false;
+  draftChecklist = [];
+  noteDialog.close();
+  deleteNote(noteId);
+  editorReturnFocus = null;
 });
 document.querySelector("#save-note").addEventListener("click", () => closeNoteEditor(true));
 document.querySelector("#close-note").addEventListener("click", () => closeNoteEditor(true));
@@ -1420,12 +1930,27 @@ noteDialog.addEventListener("cancel", (event) => {
 noteDialog.addEventListener("click", (event) => {
   if (event.target === noteDialog) closeNoteEditor(false);
 });
-window.addEventListener("resize", normalizeNotePositions);
+window.addEventListener("resize", () => {
+  if (notes.length > 0) normalizeNotePositions();
+});
 
-noteSearchButton.addEventListener("click", openNoteSearch);
+noteSearchButton.addEventListener("click", () => openNoteSearch("active"));
 document.querySelector("#close-note-search").addEventListener("click", () => noteSearchDialog.close());
+noteSearchTabs?.addEventListener("click", (event) => {
+  const tab = event.target.closest(".note-search-tab");
+  if (!tab) return;
+  noteSearchFilter = tab.dataset.filter === "archived" ? "archived" : "active";
+  renderNoteSearchResults();
+});
 noteSearchInput.addEventListener("input", renderNoteSearchResults);
 noteSearchResults.addEventListener("click", (event) => {
+  const restoreBtn = event.target.closest("[data-restore-note-id]");
+  if (restoreBtn) {
+    const noteId = restoreBtn.dataset.restoreNoteId;
+    setNoteArchived(noteId, false);
+    renderNoteSearchResults();
+    return;
+  }
   const button = event.target.closest(".note-search-result-button");
   if (!button) return;
   const note = notes.find((item) => item.id === button.dataset.noteId);
@@ -1484,21 +2009,56 @@ calendarGrid.addEventListener("click", (event) => {
   renderCalendarDialog();
   calendarEventInput.focus();
 });
-calendarEventForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const text = calendarEventInput.value.trim();
-  if (text) calendarEvents[calendarSelectedDateKey] = text;
+calendarEventList?.addEventListener("change", (event) => {
+  const checkbox = event.target.closest('input[type="checkbox"][data-event-id]');
+  if (!checkbox) return;
+  const items = calendarEvents[calendarSelectedDateKey];
+  if (!Array.isArray(items)) return;
+  const item = items.find((entry) => entry.id === checkbox.dataset.eventId);
+  if (!item) return;
+  item.done = checkbox.checked;
+  if (saveCalendarEvents()) renderCalendarDialog();
+});
+calendarEventList?.addEventListener("click", (event) => {
+  const removeBtn = event.target.closest("[data-remove-event-id]");
+  if (!removeBtn) return;
+  const items = calendarEvents[calendarSelectedDateKey];
+  if (!Array.isArray(items)) return;
+  const nextItems = items.filter((entry) => entry.id !== removeBtn.dataset.removeEventId);
+  if (nextItems.length > 0) calendarEvents[calendarSelectedDateKey] = nextItems;
   else delete calendarEvents[calendarSelectedDateKey];
   if (saveCalendarEvents()) {
     renderCalendarDialog();
-    showStatus(text ? "บันทึกนัดหมายในปฏิทินแล้ว" : "ลบรายการวันนั้นแล้ว");
+    showStatus("ลบรายการในปฏิทินแล้ว");
+  }
+});
+calendarEventForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = calendarEventInput.value.trim().slice(0, 80);
+  if (!text) {
+    calendarEventInput.focus();
+    return;
+  }
+  if (!Array.isArray(calendarEvents[calendarSelectedDateKey])) {
+    calendarEvents[calendarSelectedDateKey] = [];
+  }
+  calendarEvents[calendarSelectedDateKey].push({
+    id: crypto.randomUUID(),
+    text,
+    done: false,
+  });
+  calendarEventInput.value = "";
+  if (saveCalendarEvents()) {
+    renderCalendarDialog();
+    calendarEventInput.focus();
+    showStatus("เพิ่มนัดหมายในปฏิทินแล้ว");
   }
 });
 calendarDeleteEventButton.addEventListener("click", () => {
   delete calendarEvents[calendarSelectedDateKey];
   if (saveCalendarEvents()) {
     renderCalendarDialog();
-    showStatus("ลบรายการในปฏิทินแล้ว");
+    showStatus("ล้างรายการวันนั้นแล้ว");
   }
 });
 
@@ -1540,18 +2100,18 @@ document.querySelector("#reset-photo-frame").addEventListener("click", () => {
 });
 document.querySelector("#save-photo-frame").addEventListener("click", () => {
   if (!activePhotoPropId) return;
-  document.dispatchEvent(
-    new CustomEvent("morningnote:update-prop-photo", {
-      detail: {
-        propId: activePhotoPropId,
-        photoDataUrl: draftPhotoDataUrl,
-        photoPixelate: photoFramePixelateToggle.checked,
-        photoCaption: photoFrameCaptionInput.value.trim(),
-      },
-    }),
-  );
+  const detail = {
+    propId: activePhotoPropId,
+    photoDataUrl: draftPhotoDataUrl,
+    photoPixelate: photoFramePixelateToggle.checked,
+    photoCaption: photoFrameCaptionInput.value.trim(),
+    saved: false,
+  };
+  document.dispatchEvent(new CustomEvent("morningnote:update-prop-photo", { detail }));
   photoFrameDialog.close();
-  showStatus(draftPhotoDataUrl ? "อัปเดตภาพในกรอบรูปแล้ว" : "รีเซ็ตกรอบรูปเป็นภาพเริ่มต้นแล้ว");
+  if (detail.saved) {
+    showStatus(draftPhotoDataUrl ? "อัปเดตภาพในกรอบรูปแล้ว" : "รีเซ็ตกรอบรูปเป็นภาพเริ่มต้นแล้ว");
+  }
 });
 
 window.addEventListener("beforeinstallprompt", (event) => {

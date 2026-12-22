@@ -328,6 +328,7 @@
       tab.addEventListener("click", () => {
         activeInstallPlatform = key;
         renderStep();
+        extraEl.querySelector(`.tutorial-platform-tab.is-active`)?.focus({ preventScroll: true });
       });
       tabs.appendChild(tab);
     }
@@ -486,14 +487,25 @@
     positionStep(activeSteps[currentIndex]);
   }
 
-  function openWithSteps(steps, nextMode) {
+  function openWithSteps(steps, nextMode, explicitReturnFocus = null) {
     const menuDialog = document.querySelector("#workspace-menu-dialog");
+    const openedFromMenu = Boolean(
+      menuDialog?.open ||
+        (document.activeElement instanceof Node && menuDialog?.contains(document.activeElement)),
+    );
     if (menuDialog?.open) {
       menuDialog.close();
     }
 
     ensureElements();
-    returnFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    returnFocusEl =
+      explicitReturnFocus instanceof HTMLElement
+        ? explicitReturnFocus
+        : openedFromMenu
+          ? document.querySelector("#open-workspace-menu")
+          : document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
     mode = nextMode;
     activeSteps = steps;
     active = true;
@@ -508,11 +520,11 @@
     window.addEventListener("scroll", handleViewportChange, true);
   }
 
-  function start() {
-    openWithSteps(buildSteps(), "tour");
+  function start(returnFocus = null) {
+    openWithSteps(buildSteps(), "tour", returnFocus);
   }
 
-  function openInstallGuide() {
+  function openInstallGuide(returnFocus = null) {
     activeInstallPlatform = detectDefaultPlatform();
     const standalone = isStandalone();
     openWithSteps(
@@ -530,6 +542,7 @@
         },
       ],
       "install",
+      returnFocus,
     );
   }
 
@@ -559,9 +572,10 @@
   }
 
   function init() {
+    const menuTrigger = document.querySelector("#open-workspace-menu");
     const openTutorialBtn = document.querySelector("#open-tutorial");
     if (openTutorialBtn) {
-      openTutorialBtn.addEventListener("click", start);
+      openTutorialBtn.addEventListener("click", () => start(menuTrigger));
     }
 
     const openInstallGuideBtn = document.querySelector("#open-install-guide");
@@ -569,7 +583,7 @@
       if (isStandalone()) {
         openInstallGuideBtn.hidden = true;
       } else {
-        openInstallGuideBtn.addEventListener("click", openInstallGuide);
+        openInstallGuideBtn.addEventListener("click", () => openInstallGuide(menuTrigger));
       }
     }
 

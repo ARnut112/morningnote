@@ -1,4 +1,4 @@
-const CACHE_NAME = "morningnote-v9";
+const CACHE_NAME = "morningnote-v11";
 const APP_SHELL_URLS = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const APP_SHELL_URLS = [
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
 ];
 
@@ -56,18 +57,23 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
+    caches.match(request).then((cached) => {
+      const networkFetch = fetch(request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      });
 
-      return cached || networkFetch;
+      if (cached) {
+        event.waitUntil(networkFetch.catch(() => {}));
+        return cached;
+      }
+
+      return networkFetch.catch(() =>
+        caches.match(request, { ignoreSearch: true }).then((fallback) => fallback || Response.error()),
+      );
     }),
   );
 });

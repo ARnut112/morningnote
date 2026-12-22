@@ -13,11 +13,11 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="styles.css?v=57" />
+    <link rel="stylesheet" href="styles.css?v=59" />
     <script src="props.js?v=3" defer></script>
-    <script src="app.js?v=24" defer></script>
-    <script src="decor.js?v=30" defer></script>
-    <script src="tutorial.js?v=6" defer></script>
+    <script src="app.js?v=26" defer></script>
+    <script src="decor.js?v=32" defer></script>
+    <script src="tutorial.js?v=7" defer></script>
   </head>
   <body data-scene="sunset">
     <header class="toolbar">
@@ -203,7 +203,7 @@
                   <circle cx="10.8" cy="10.8" r="6.3" />
                   <path d="m15.4 15.4 5 5" />
                 </svg>
-                <span>ค้นหาโน้ต</span>
+                <span>ค้นหา / คลังโน้ต</span>
               </button>
               <button class="workspace-menu-action" id="capture-workspace" type="button">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -276,13 +276,34 @@
           <input id="note-editor-title" type="text" maxlength="48" placeholder="ตั้งชื่อสั้น ๆ ให้โน้ตนี้..." autocomplete="off" />
           <label class="note-editor-label" for="note-editor-text">รายละเอียด</label>
           <textarea id="note-editor-text" placeholder="เริ่มเขียนความคิดของคุณตรงนี้..." autofocus></textarea>
+          <div class="note-checklist-section">
+            <div class="note-checklist-head">
+              <span class="note-editor-label">เช็กลิสต์</span>
+              <span class="note-checklist-progress" id="note-checklist-progress"></span>
+            </div>
+            <ul class="note-checklist-list" id="note-checklist-list"></ul>
+            <div class="note-checklist-add">
+              <input
+                id="note-checklist-input"
+                type="text"
+                maxlength="80"
+                autocomplete="off"
+                placeholder="เพิ่มรายการเช็กลิสต์..."
+              />
+              <button class="note-checklist-add-btn" id="add-note-checklist" type="button" aria-label="เพิ่มรายการเช็กลิสต์">+</button>
+            </div>
+          </div>
           <div class="note-style-picker">
             <span class="note-style-label">รูปแบบโน้ต</span>
             <div class="note-style-options" id="note-style-options" role="group" aria-label="เลือกรูปแบบโน้ตบนกระดาน"></div>
             <button class="random-note-style" id="random-note-style" type="button">สุ่ม</button>
           </div>
           <div class="note-editor-actions">
-            <span class="note-save-hint">บันทึกแล้วจะย่อเป็นไอคอนบนผนัง</span>
+            <div class="note-editor-secondary-actions">
+              <button class="note-cancel-button" id="archive-note" type="button" hidden>เก็บเข้าคลัง</button>
+              <button class="note-delete-button" id="delete-note" type="button" hidden>ลบโน้ต</button>
+              <span class="note-save-hint" id="note-save-hint">บันทึกแล้วจะย่อเป็นไอคอนบนผนัง</span>
+            </div>
             <div>
               <button class="note-cancel-button" id="cancel-note" type="button">ยกเลิก</button>
               <button class="note-save-button" id="save-note" type="button">บันทึกโน้ต</button>
@@ -317,7 +338,10 @@
             </p>
             <div class="note-editor-actions">
               <span class="note-save-hint">คลิปจะแสดงบนจอคอมที่เลือก</span>
-              <button class="note-save-button" type="submit">เล่นบนจอ</button>
+              <div>
+                <button class="note-cancel-button" id="clear-video" type="button" hidden>ปิดคลิป</button>
+                <button class="note-save-button" type="submit">เล่นบนจอ</button>
+              </div>
             </div>
           </form>
         </div>
@@ -345,6 +369,12 @@
               aria-label="ปิดตัวจับเวลา"
             >×</button>
           </div>
+          <div class="focus-timer-presets" id="focus-timer-presets" role="group" aria-label="เลือกเวลาจับเวลา">
+            <button class="focus-preset-btn" type="button" data-minutes="5" data-mode="break" aria-pressed="false">พัก 5 นาที</button>
+            <button class="focus-preset-btn" type="button" data-minutes="15" data-mode="focus" aria-pressed="false">15 นาที</button>
+            <button class="focus-preset-btn" type="button" data-minutes="25" data-mode="focus" aria-pressed="true">25 นาที</button>
+            <button class="focus-preset-btn" type="button" data-minutes="50" data-mode="focus" aria-pressed="false">50 นาที</button>
+          </div>
           <output
             class="focus-timer-display"
             id="focus-timer-display"
@@ -357,6 +387,10 @@
             ตั้งใจทำงาน 25 นาที แล้วพักสายตาสักหน่อย
           </p>
           <p class="focus-timer-hint">เวลาจะเดินต่อแม้ปิดหน้าต่างนี้</p>
+          <label class="focus-sound-toggle" for="focus-timer-sound">
+            <input id="focus-timer-sound" type="checkbox" checked />
+            <span>เสียงแจ้งเตือนเมื่อครบเวลา</span>
+          </label>
           <div class="focus-timer-actions">
             <button class="note-cancel-button" id="reset-focus-timer" type="button" disabled>
               เริ่มใหม่
@@ -390,21 +424,27 @@
             <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
           </div>
           <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="วันในเดือน"></div>
-          <form class="calendar-event-form" id="calendar-event-form">
-            <label class="note-editor-label" id="calendar-selected-label" for="calendar-event-input">โน้ตประจำวัน</label>
-            <input
-              class="calendar-event-input"
-              id="calendar-event-input"
-              type="text"
-              maxlength="80"
-              autocomplete="off"
-              placeholder="เพิ่มนัดหมายหรือสิ่งสำคัญของวันนี้..."
-            />
-            <div class="note-editor-actions">
-              <button class="note-cancel-button" id="calendar-delete-event" type="button" hidden>ลบรายการ</button>
-              <button class="note-save-button" type="submit">บันทึกวันสำคัญ</button>
+          <div class="calendar-agenda">
+            <div class="calendar-agenda-head">
+              <span class="note-editor-label" id="calendar-selected-label">โน้ตประจำวัน</span>
+              <button class="calendar-clear-day-btn" id="calendar-delete-event" type="button" hidden>ล้างวันนี้</button>
             </div>
-          </form>
+            <ul class="calendar-event-list" id="calendar-event-list"></ul>
+            <form class="calendar-event-form" id="calendar-event-form">
+              <div class="calendar-event-add-row">
+                <input
+                  class="calendar-event-input"
+                  id="calendar-event-input"
+                  type="text"
+                  maxlength="80"
+                  autocomplete="off"
+                  aria-labelledby="calendar-selected-label"
+                  placeholder="เพิ่มนัดหมายหรือสิ่งสำคัญของวันนี้..."
+                />
+                <button class="note-save-button" type="submit">เพิ่ม</button>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
     </dialog>
@@ -458,12 +498,16 @@
       <section class="note-search-panel">
         <div class="note-search-heading">
           <div>
-            <p class="note-search-eyebrow">FIND A NOTE</p>
-            <h2 id="note-search-title">ค้นหาโน้ต</h2>
+            <p class="note-search-eyebrow">FIND &amp; ARCHIVE</p>
+            <h2 id="note-search-title">ค้นหา / คลังโน้ต</h2>
           </div>
           <button class="note-search-close" id="close-note-search" type="button" aria-label="ปิดหน้าค้นหา">×</button>
         </div>
-        <label class="note-search-label" for="note-search-input">ค้นหาจากหัวข้อหรือรายละเอียด</label>
+        <div class="note-search-tabs" id="note-search-tabs" role="tablist" aria-label="กรองรายการโน้ต">
+          <button class="note-search-tab is-active" type="button" role="tab" data-filter="active" aria-selected="true">บนบอร์ด</button>
+          <button class="note-search-tab" type="button" role="tab" data-filter="archived" aria-selected="false">เก็บในคลัง</button>
+        </div>
+        <label class="note-search-label" for="note-search-input">ค้นหาจากหัวข้อ รายละเอียด หรือเช็กลิสต์</label>
         <input id="note-search-input" type="search" autocomplete="off" placeholder="พิมพ์คำที่ต้องการค้นหา..." />
         <p class="note-search-hint" id="note-search-hint" aria-live="polite"></p>
         <div class="note-search-results" id="note-search-results" role="list"></div>

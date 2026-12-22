@@ -101,7 +101,7 @@ textarea {
   position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow: visible;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -537,6 +537,10 @@ main {
   border: 0;
 }
 
+.board.is-dragging-active .prop-monitor-screen iframe {
+  pointer-events: none;
+}
+
 .prop-clock-display {
   position: absolute;
   z-index: 1;
@@ -726,7 +730,7 @@ main {
   border-radius: 999px;
   background: rgb(32 36 56 / 92%);
   box-shadow: 0 4px 14px rgb(20 24 38 / 35%);
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--tools-shift-x, 0px)));
   cursor: default;
 }
 
@@ -1273,6 +1277,12 @@ body.note-bubbles-visible .note-title-bubble,
   border-radius: 0;
   background: transparent;
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.note.is-dragging .note-open-button {
+  cursor: grabbing;
 }
 
 .note-open-button:focus-visible {
@@ -1739,9 +1749,49 @@ body.note-bubbles-visible .note-title-bubble,
   overscroll-behavior: contain;
 }
 
+.note-search-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.note-search-tab {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgb(72 62 44 / 18%);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 38%);
+  color: #51493d;
+  cursor: pointer;
+  font-family: "Prompt", sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.note-search-tab.is-active {
+  border-color: #3e4b40;
+  background: #3e4b40;
+  color: #fff;
+}
+
+.note-search-tab:focus-visible,
+.note-search-restore-button:focus-visible {
+  outline: 2px solid #51493d;
+  outline-offset: 2px;
+}
+
+.note-search-result {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
 .note-search-result-button {
   display: flex;
-  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
@@ -1754,6 +1804,24 @@ body.note-bubbles-visible .note-title-bubble,
   font-family: "Prompt", sans-serif;
   text-align: left;
   transition: background 120ms ease, transform 120ms ease;
+}
+
+.note-search-restore-button {
+  flex: 0 0 auto;
+  padding: 0 10px;
+  border: 1px solid #69775e;
+  border-radius: 5px;
+  background: rgb(105 119 94 / 16%);
+  color: #3e4b40;
+  cursor: pointer;
+  font-family: "Prompt", sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.note-search-restore-button:hover {
+  background: #3e4b40;
+  color: #fff;
 }
 
 .note-search-result-button:hover {
@@ -1800,7 +1868,10 @@ body.note-bubbles-visible .note-title-bubble,
   position: relative;
   display: flex;
   min-height: min(520px, calc(100svh - 40px));
+  max-height: calc(100svh - 28px);
   flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: clamp(22px, 5vw, 36px);
   border: 1px solid rgb(255 255 255 / 38%);
   border-radius: 4px 4px 18px 4px;
@@ -1822,6 +1893,59 @@ body.note-bubbles-visible .note-title-bubble,
 
 .focus-timer-paper .note-editor-heading {
   text-align: left;
+}
+
+.focus-timer-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.focus-preset-btn {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid rgb(72 62 44 / 22%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 42%);
+  color: #51493d;
+  cursor: pointer;
+  font-family: "Prompt", sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.focus-preset-btn:hover {
+  background: rgb(255 255 255 / 78%);
+}
+
+.focus-preset-btn[aria-pressed="true"] {
+  border-color: #3e4b40;
+  background: #3e4b40;
+  color: #fff;
+}
+
+.focus-preset-btn:focus-visible {
+  outline: 2px solid #51493d;
+  outline-offset: 2px;
+}
+
+.focus-sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: rgb(62 57 42 / 78%);
+  cursor: pointer;
+  font-family: "Prompt", sans-serif;
+  font-size: 11px;
+}
+
+.focus-sound-toggle input {
+  accent-color: #3e4b40;
 }
 
 .focus-timer-display {
@@ -2006,14 +2130,130 @@ body.note-bubbles-visible .note-title-bubble,
   content: "";
 }
 
+.calendar-day.has-event.is-all-done::after {
+  background: #69775e;
+}
+
 .calendar-day.is-selected.has-event::after {
   background: #ffe4c2;
 }
 
-.calendar-event-form {
+.calendar-agenda {
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid rgb(72 62 44 / 16%);
+}
+
+.calendar-agenda-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calendar-clear-day-btn {
+  padding: 2px 8px;
+  border: 1px solid rgb(143 70 60 / 28%);
+  border-radius: 999px;
+  background: transparent;
+  color: #8f463c;
+  cursor: pointer;
+  font-family: "Prompt", sans-serif;
+  font-size: 10px;
+}
+
+.calendar-clear-day-btn:hover {
+  background: rgb(143 70 60 / 12%);
+}
+
+.calendar-event-list {
+  display: flex;
+  max-height: 128px;
+  flex-direction: column;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.calendar-event-empty {
+  padding: 6px 2px;
+  color: rgb(62 57 42 / 55%);
+  font-family: "Prompt", sans-serif;
+  font-size: 11px;
+}
+
+.calendar-event-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgb(72 62 44 / 12%);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 45%);
+  font-family: "Prompt", sans-serif;
+  font-size: 12px;
+}
+
+.calendar-event-item label {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.calendar-event-item input[type="checkbox"] {
+  flex: 0 0 auto;
+  accent-color: #3e4b40;
+}
+
+.calendar-event-item span {
+  overflow-wrap: anywhere;
+  color: #383522;
+}
+
+.calendar-event-item.is-done span {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.calendar-event-remove {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #7c564f;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.calendar-event-remove:hover {
+  background: rgb(143 70 60 / 14%);
+  color: #8f463c;
+}
+
+.calendar-event-form {
+  margin-top: 8px;
+}
+
+.calendar-event-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.calendar-event-add-row .calendar-event-input {
+  flex: 1 1 auto;
+  margin-top: 0;
 }
 
 .calendar-event-input,
@@ -2028,12 +2268,6 @@ body.note-bubbles-visible .note-title-bubble,
   color: #383522;
   font-family: "Prompt", sans-serif;
   font-size: 13px;
-}
-
-.calendar-event-form .note-editor-actions {
-  margin-top: 12px;
-  padding-top: 12px;
-  justify-content: flex-end;
 }
 
 .photo-frame-dialog {
@@ -2307,8 +2541,150 @@ body.note-bubbles-visible .note-title-bubble,
   outline-offset: 2px;
 }
 
+.note-checklist-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgb(72 62 44 / 18%);
+}
+
+.note-checklist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.note-checklist-progress {
+  color: rgb(62 57 42 / 64%);
+  font-family: "Prompt", sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.note-checklist-list {
+  display: flex;
+  max-height: 128px;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0 0 8px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.note-checklist-list:empty {
+  display: none;
+}
+
+.note-checklist-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid rgb(72 62 44 / 14%);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 32%);
+  font-family: "Prompt", sans-serif;
+  font-size: 12px;
+}
+
+.note-checklist-item label {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.note-checklist-item input[type="checkbox"] {
+  flex: 0 0 auto;
+  accent-color: #3e4b40;
+}
+
+.note-checklist-item span {
+  overflow-wrap: anywhere;
+  color: #383522;
+}
+
+.note-checklist-item.is-done span {
+  text-decoration: line-through;
+  opacity: 0.56;
+}
+
+.note-checklist-remove {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #7c564f;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.note-checklist-remove:hover {
+  background: rgb(143 70 60 / 14%);
+  color: #8f463c;
+}
+
+.note-checklist-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#note-checklist-input {
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid rgb(72 62 44 / 20%);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 32%);
+  color: #383522;
+  font-family: "Prompt", sans-serif;
+  font-size: 12px;
+}
+
+#note-checklist-input::placeholder {
+  color: rgb(62 57 42 / 48%);
+}
+
+#note-checklist-input:focus-visible,
+.note-checklist-add-btn:focus-visible,
+.note-delete-button:focus-visible {
+  outline: 2px solid #51493d;
+  outline-offset: 2px;
+}
+
+.note-checklist-add-btn {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(72 62 44 / 22%);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 44%);
+  color: #383522;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.note-checklist-add-btn:hover {
+  background: rgb(255 255 255 / 78%);
+}
+
 .random-note-style,
 .note-cancel-button,
+.note-delete-button,
 .note-save-button {
   min-height: 36px;
   padding: 0 14px;
@@ -2316,6 +2692,29 @@ body.note-bubbles-visible .note-title-bubble,
   cursor: pointer;
   font-family: "Prompt", sans-serif;
   font-size: 12px;
+}
+
+.note-delete-button {
+  border: 1px solid rgb(143 70 60 / 32%);
+  background: transparent;
+  color: #8f463c;
+}
+
+.note-delete-button:hover {
+  background: rgb(143 70 60 / 12%);
+}
+
+.note-editor-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.note-editor-actions button[hidden],
+.note-save-hint[hidden],
+.calendar-clear-day-btn[hidden] {
+  display: none;
 }
 
 .random-note-style {
@@ -2420,11 +2819,13 @@ body.note-bubbles-visible .note-title-bubble,
   }
 
   .note-editor-actions {
-    align-items: flex-end;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
   }
 
   .note-save-hint {
-    max-width: 105px;
+    max-width: 120px;
   }
 }
 
@@ -3081,6 +3482,10 @@ body.note-bubbles-visible .note-title-bubble,
 
   body.dock-open .prop-add-button {
     bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  body.dock-open .status-message {
+    bottom: calc(48px + env(safe-area-inset-bottom));
   }
 
   .dock-item {

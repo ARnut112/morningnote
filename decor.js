@@ -14,7 +14,7 @@
   const CALENDAR_REMINDER_INTERVAL = 60_000;
   const CALENDAR_REMINDER_DURATION = 8_000;
   const NOTE_PROP_IDS = new Set(["sticky-yellow", "paper-note", "sticky-smile", "sticky-heart"]);
-  const SYSTEM_PROP_IDS = new Set(["clock", "calendar", "photo-frame"]);
+  const SYSTEM_PROP_IDS = new Set(["clock", "calendar", "photo-frame", "monitor"]);
   const THAI_MONTHS_SHORT = [
     "ม.ค.",
     "ก.พ.",
@@ -168,7 +168,12 @@
   let focusTimerDisplay = null;
   let clockDisplayTimeout = 0;
   let calendarRefreshTimeout = 0;
-  let calendarTodayEvent = { hasTodayEvent: false, todayText: "" };
+  let calendarTodayEvent = {
+    hasTodayEvent: false,
+    hasPendingTodayEvent: false,
+    todayText: "",
+    eventDates: new Set(),
+  };
 
   function formatClockTime(date) {
     const hours = String(date.getHours()).padStart(2, "0");
@@ -195,6 +200,8 @@
         return label;
       }),
     );
+    const year = now.getFullYear();
+    const monthPrefix = `${year}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     monthDays.style.setProperty("--calendar-weeks", String(weekCount));
     monthDays.replaceChildren(
       ...Array.from({ length: weekCount * 7 }, (_, index) => {
@@ -202,9 +209,13 @@
         const cell = document.createElement("span");
         if (day > 0 && day <= daysInMonth) {
           cell.textContent = String(day);
-          if (day === now.getDate()) {
-            cell.classList.add("is-today");
-            if (calendarTodayEvent.hasTodayEvent) cell.classList.add("has-event");
+          const dateKey = `${monthPrefix}-${String(day).padStart(2, "0")}`;
+          if (day === now.getDate()) cell.classList.add("is-today");
+          if (
+            calendarTodayEvent.eventDates.has(dateKey) ||
+            (day === now.getDate() && calendarTodayEvent.hasTodayEvent)
+          ) {
+            cell.classList.add("has-event");
           }
         }
         return cell;
@@ -213,14 +224,14 @@
     const bubble = prop.querySelector(".prop-calendar-bubble");
     if (bubble) {
       const dateText = `วันที่ ${now.getDate()} ${fullMonthText} ${now.getFullYear() + 543}`;
-      if (!calendarTodayEvent.hasTodayEvent) {
+      if (!calendarTodayEvent.hasPendingTodayEvent) {
         bubble.classList.remove("is-reminder", "is-visible");
       }
       bubble.textContent =
-        bubble.classList.contains("is-reminder") && calendarTodayEvent.hasTodayEvent
+        bubble.classList.contains("is-reminder") && calendarTodayEvent.hasPendingTodayEvent
           ? `🔔 แจ้งเตือนนัดหมายวันนี้\n${calendarTodayEvent.todayText}`
           : calendarTodayEvent.hasTodayEvent
-            ? `${dateText}\nคุณมีนัดหมาย: ${calendarTodayEvent.todayText}`
+            ? `${dateText}\n${calendarTodayEvent.todayText}`
             : `${dateText}\nคุณยังไม่มีนัดหมายใดๆ`;
     }
 
@@ -242,14 +253,16 @@
 
     const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
     window.clearTimeout(calendarRefreshTimeout);
-    calendarRefreshTimeout = window.setTimeout(updateCalendarDisplays, Math.max(1000, nextMidnight - now));
+    calendarRefreshTimeout = window.setTimeout(() => {
+      document.dispatchEvent(new CustomEvent("morningnote:request-calendar-events"));
+    }, Math.max(1000, nextMidnight - now));
   }
 
   function scheduleCalendarReminder(prop) {
     function remind() {
       if (!prop.isConnected) return;
       const bubble = prop.querySelector(".prop-calendar-bubble");
-      if (bubble && calendarTodayEvent.hasTodayEvent) {
+      if (bubble && calendarTodayEvent.hasPendingTodayEvent) {
         bubble.classList.add("is-reminder", "is-visible");
         renderCalendarDisplay(prop);
         window.setTimeout(() => {
@@ -339,10 +352,13 @@
   });
 
   document.addEventListener("morningnote:calendar-events-updated", (event) => {
-    const { hasTodayEvent, todayText } = event.detail ?? {};
+    const { hasTodayEvent, hasPendingTodayEvent, todayText, eventDates } = event.detail ?? {};
     calendarTodayEvent = {
       hasTodayEvent: Boolean(hasTodayEvent),
+      hasPendingTodayEvent:
+        hasPendingTodayEvent !== undefined ? Boolean(hasPendingTodayEvent) : Boolean(hasTodayEvent),
       todayText: typeof todayText === "string" ? todayText : "",
+      eventDates: new Set(Array.isArray(eventDates) ? eventDates : []),
     };
     updateCalendarDisplays();
   });
@@ -423,15 +439,17 @@
   let topZ = props.reduce((highest, p) => Math.max(highest, p.z), 0);
   let selectedId = null;
   let activeCategory = "all";
-  let justDragged = false;
+  let justDraggedUntil = 0;
 
   function isValid(p) {
     return (
       p !== null &&
       typeof p === "object" &&
       typeof p.id === "string" &&
+      p.id.trim() !== "" &&
       catalog.has(p.type) &&
-      [p.x, p.y, p.s, p.z].every(Number.isFinite)
+      [p.x, p.y, p.s, p.z].every(Number.isFinite) &&
+      p.s > 0
     );
   }
 
@@ -452,6 +470,9 @@
           type: p.type,
           x: p.x,
           y: p.y,
+          nx: Number.isFinite(p.nx) ? p.nx : null,
+          ny: Number.isFinite(p.ny) ? p.ny : null,
+          ns: Number.isFinite(p.ns) && p.ns > 0 ? p.ns : null,
           s: clamp(p.s, minScale(), MAX_SCALE),
           z: Math.max(1, Math.floor(p.z)),
           flip: p.flip === true,
@@ -510,6 +531,7 @@
   }
 
   function clampProp(p) {
+    if (scene.clientWidth <= 0 || scene.clientHeight <= 0) return;
     const { w, h } = sizeOf(p);
     const visibleWidth = Math.min(MIN_VISIBLE, Math.max(8, Math.round(w * 0.25)));
     const visibleHeight = Math.min(MIN_VISIBLE, Math.max(8, Math.round(h * 0.25)));
@@ -524,6 +546,34 @@
     p.y = clamp(p.y, visibleHeight - h, scene.clientHeight - visibleHeight);
   }
 
+  function syncPropNormalized(p) {
+    if (scene.clientWidth <= 0 || scene.clientHeight <= 0) return;
+    const bounds = propBounds();
+    const boundsWidth = Math.max(1, bounds.right - bounds.left);
+    const sceneHeight = scene.clientHeight;
+    const { w, h } = sizeOf(p);
+    p.nx = (p.x + w / 2 - bounds.left) / boundsWidth;
+    p.ny = (p.y + h / 2) / sceneHeight;
+    p.ns = p.s / sceneHeight;
+  }
+
+  function applyPropResponsive(p) {
+    if (scene.clientWidth <= 0 || scene.clientHeight <= 0) return;
+    if (Number.isFinite(p.nx) && Number.isFinite(p.ny) && Number.isFinite(p.ns) && p.ns > 0) {
+      const bounds = propBounds();
+      const boundsWidth = Math.max(1, bounds.right - bounds.left);
+      const sceneHeight = scene.clientHeight;
+      p.s = clamp(Math.round(p.ns * sceneHeight * 1000) / 1000, minScale(), MAX_SCALE);
+      const { w, h } = sizeOf(p);
+      p.x = Math.round(bounds.left + p.nx * boundsWidth - w / 2);
+      p.y = Math.round(p.ny * sceneHeight - h / 2);
+      clampProp(p);
+    } else {
+      clampProp(p);
+      syncPropNormalized(p);
+    }
+  }
+
   function apply(p, el) {
     const { w, h } = sizeOf(p);
     el.style.left = `${p.x}px`;
@@ -533,6 +583,16 @@
     el.style.zIndex = String(p.z);
     el.classList.toggle("is-flipped", p.flip);
     el.classList.toggle("tools-below", p.y < 48);
+    const bounds = propBounds();
+    const toolsHalfWidth = 96;
+    const propCenterX = p.x + w / 2;
+    const minCenter = bounds.left + toolsHalfWidth;
+    const maxCenter = bounds.right - toolsHalfWidth;
+    const desiredCenter =
+      minCenter <= maxCenter
+        ? clamp(propCenterX, minCenter, maxCenter)
+        : (bounds.left + bounds.right) / 2;
+    el.style.setProperty("--tools-shift-x", `${Math.round(desiredCenter - propCenterX)}px`);
     const clockDisplay = el.querySelector(".prop-clock-display");
     if (clockDisplay) {
       clockDisplay.style.fontSize = `${24 * p.s}px`;
@@ -678,14 +738,18 @@
       scheduleCatMood(el, bubble, speechState);
     } else if (def.id === "clock") {
       const now = new Date();
+      const time = focusTimerDisplay ?? formatClockTime(now);
       const display = document.createElement("time");
       display.className = "prop-clock-display";
-      display.dateTime = now.toISOString();
-      display.textContent = formatClockTime(now);
-      display.setAttribute("aria-label", `เวลาปัจจุบัน ${display.textContent}`);
+      if (focusTimerDisplay === null) display.dateTime = now.toISOString();
+      display.textContent = time;
+      display.setAttribute(
+        "aria-label",
+        focusTimerDisplay === null ? `เวลาปัจจุบัน ${time}` : `ตัวจับเวลาโฟกัส ${time}`,
+      );
       el.setAttribute(
         "aria-label",
-        `${def.name} — เวลา ${display.textContent} เลือกด้วย Enter ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
+        `${def.name} — ${focusTimerDisplay === null ? "เวลา" : "ตัวจับเวลาโฟกัส"} ${time} คลิกเพื่อเปิดตัวจับเวลา ย้ายด้วยปุ่มลูกศร ลบด้วย Delete`,
       );
       el.append(img, display, tools);
     } else if (def.id === "calendar") {
@@ -741,9 +805,13 @@
       type,
       x: 0,
       y: 0,
+      nx: null,
+      ny: null,
+      ns: null,
       s: def.scale ?? PROP_BASE_SCALE,
       flip: false,
       videoUrl: "",
+      videoId: "",
       photoDataUrl: "",
       photoPixelate: true,
       photoCaption: "",
@@ -759,6 +827,7 @@
       p.y = scene.clientHeight - h - 24 + jitter(6);
     }
     clampProp(p);
+    syncPropNormalized(p);
     props.push(p);
     const saved = save();
 
@@ -802,6 +871,7 @@
     p.x += (before.w - after.w) / 2;
     p.y += (before.h - after.h) / 2;
     clampProp(p);
+    syncPropNormalized(p);
     if (el) apply(p, el);
     save();
   }
@@ -813,16 +883,31 @@
     save();
   }
 
-  function beginDrag(p, el, event, offsetX, offsetY, onFinish) {
+  function beginDrag(p, el, event, offsetX, offsetY, onFinish, startedDragging = false) {
     const rect = scene.getBoundingClientRect();
-    p.z = ++topZ;
-    el.style.zIndex = String(p.z);
-    el.classList.add("is-dragging");
+    const zChanged = p.z !== topZ;
+    if (zChanged) {
+      p.z = ++topZ;
+      el.style.zIndex = String(p.z);
+    }
+    let didDrag = startedDragging;
+    if (didDrag) {
+      el.classList.add("is-dragging");
+      scene.classList.add("is-dragging-active");
+    }
+    try {
+      el.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Ignore if pointer capture is unavailable (e.g., synthetic event or dock drag handoff).
+    }
 
     function move(e) {
       if (e.pointerId !== event.pointerId) return;
-      if (Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) >= DRAG_START) {
-        justDragged = true;
+      if (!didDrag) {
+        if (Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) < DRAG_START) return;
+        didDrag = true;
+        el.classList.add("is-dragging");
+        scene.classList.add("is-dragging-active");
       }
       p.x = e.clientX - rect.left - offsetX;
       p.y = e.clientY - rect.top - offsetY;
@@ -837,15 +922,16 @@
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);
       el.classList.remove("is-dragging");
-      scene.classList.remove("is-delete-target");
-      if (justDragged) window.setTimeout(() => (justDragged = false), 0);
+      scene.classList.remove("is-dragging-active", "is-delete-target");
+      if (didDrag) justDraggedUntil = performance.now() + 350;
 
-      if (justDragged && e.type !== "pointercancel" && isUnderDesk(e.clientX, e.clientY)) {
+      if (didDrag && e.type !== "pointercancel" && isUnderDesk(e.clientX, e.clientY)) {
         removeProp(p.id);
         onFinish?.();
         return;
       }
-      save();
+      if (didDrag) syncPropNormalized(p);
+      if (didDrag || zChanged) save();
       onFinish?.();
     }
 
@@ -856,7 +942,7 @@
 
   layer.addEventListener("pointerdown", (event) => {
     const el = event.target.closest(".prop");
-    if (!el || event.target.closest(".prop-tools") || event.button !== 0) return;
+    if (!el || event.target.closest(".prop-tools, .prop-notification-bubble") || event.button !== 0) return;
     const p = find(el.dataset.propId);
     if (!p) return;
 
@@ -868,11 +954,12 @@
   });
 
   layer.addEventListener("click", (event) => {
+    if (event.target.closest(".prop-notification-bubble")) return;
     const button = event.target.closest("[data-action]");
     const el = event.target.closest(".prop");
     if (!el) return;
-    if (justDragged) {
-      justDragged = false;
+    if (performance.now() < justDraggedUntil) {
+      justDraggedUntil = 0;
       return;
     }
     const p = find(el.dataset.propId);
@@ -913,6 +1000,7 @@
       p.x += moves[event.key][0];
       p.y += moves[event.key][1];
       clampProp(p);
+      syncPropNormalized(p);
       apply(p, el);
       save();
     } else if (event.key === "Delete" || event.key === "Backspace") {
@@ -952,6 +1040,9 @@
       const isPhotoFrame = prop.type === "photo-frame";
       return {
         ...prop,
+        nx: Number.isFinite(prop.nx) ? prop.nx : null,
+        ny: Number.isFinite(prop.ny) ? prop.ny : null,
+        ns: Number.isFinite(prop.ns) && prop.ns > 0 ? prop.ns : null,
         s: clamp(prop.s, minScale(), MAX_SCALE),
         z: Math.max(1, Math.floor(prop.z)),
         flip: prop.flip === true,
@@ -965,40 +1056,48 @@
       };
     });
     topZ = props.reduce((highest, prop) => Math.max(highest, prop.z), 0);
-    props.forEach(clampProp);
+    props.forEach(applyPropResponsive);
     selectedId = null;
     renderProps();
+    updateClockDisplays();
     updateCalendarDisplays();
     detail.props = props.map((prop) => ({ ...prop }));
     detail.success = save();
   });
 
   document.addEventListener("morningnote:update-prop-photo", (event) => {
-    const { propId, photoDataUrl, photoPixelate, photoCaption } = event.detail ?? {};
+    const detail = event.detail ?? {};
+    const { propId, photoDataUrl, photoPixelate, photoCaption } = detail;
     const prop = typeof propId === "string" ? find(propId) : null;
-    if (!prop || prop.type !== "photo-frame") return;
+    if (!prop || prop.type !== "photo-frame") {
+      detail.saved = false;
+      return;
+    }
     prop.photoDataUrl = isValidPhotoDataUrl(photoDataUrl) ? photoDataUrl : "";
     prop.photoPixelate = photoPixelate !== false;
     prop.photoCaption = typeof photoCaption === "string" ? photoCaption.slice(0, 40) : "";
     const element = elementFor(prop.id);
     if (element) renderPhotoFrameOverlay(prop, element);
-    save();
+    detail.saved = save();
   });
 
   document.addEventListener("morningnote:update-prop-video", (event) => {
     const { propId, videoUrl, videoId } = event.detail ?? {};
     const prop = typeof propId === "string" ? find(propId) : null;
+    if (!prop || prop.type !== "monitor" || typeof videoUrl !== "string") return;
+
+    const isClearing = videoUrl === "" && (!videoId || videoId === "");
     if (
-      !prop ||
-      prop.type !== "monitor" ||
-      typeof videoUrl !== "string" ||
-      !isYouTubeVideoId(videoId) ||
-      videoUrl !== `https://www.youtube.com/watch?v=${videoId}`
-    ) return;
-    prop.videoUrl = videoUrl;
-    prop.videoId = videoId;
+      !isClearing &&
+      (!isYouTubeVideoId(videoId) || videoUrl !== `https://www.youtube.com/watch?v=${videoId}`)
+    ) {
+      return;
+    }
+
+    prop.videoUrl = isClearing ? "" : videoUrl;
+    prop.videoId = isClearing ? "" : videoId;
     const element = elementFor(prop.id);
-    if (element) renderMonitorPlayer(prop, element, true);
+    if (element) renderMonitorPlayer(prop, element, !isClearing);
     save();
   });
 
@@ -1114,8 +1213,8 @@
   itemsEl.addEventListener("click", (event) => {
     const item = event.target.closest(".dock-item");
     if (!item) return;
-    if (justDragged) {
-      justDragged = false;
+    if (performance.now() < justDraggedUntil) {
+      justDraggedUntil = 0;
       return;
     }
     addProp(item.dataset.type);
@@ -1144,9 +1243,8 @@
       const rect = scene.getBoundingClientRect();
       const { p, el } = addProp(item.dataset.type, { x: e.clientX - rect.left, y: e.clientY - rect.top });
       const { w, h } = sizeOf(p);
-      justDragged = true;
-      window.addEventListener("pointerup", () => setTimeout(() => (justDragged = false), 0), { once: true });
-      beginDrag(p, el, e, w / 2, h / 2, () => setDockOpen(false));
+      justDraggedUntil = performance.now() + 350;
+      beginDrag(p, el, e, w / 2, h / 2, () => setDockOpen(false), true);
     }
 
     function cleanup() {
@@ -1255,11 +1353,11 @@
     const skewX = Math.tan(((isFlipped ? 4 : -4) * Math.PI) / 180);
 
     const monthEl = display.querySelector(".prop-calendar-month");
-    const weekdays = display.querySelector(".prop-calendar-weekdays").children;
-    const dateCells = display.querySelector(".prop-calendar-dates").children;
-    const weekCount = Number(
-      display.querySelector(".prop-calendar-dates").style.getPropertyValue("--calendar-weeks"),
-    );
+    const weekdays = display.querySelector(".prop-calendar-weekdays")?.children;
+    const datesContainer = display.querySelector(".prop-calendar-dates");
+    const dateCells = datesContainer?.children;
+    const weekCount = Number(datesContainer?.style.getPropertyValue("--calendar-weeks"));
+    if (!monthEl || !weekdays?.length || !dateCells?.length || !weekCount) return;
 
     context.save();
     context.globalCompositeOperation = "multiply";
@@ -1416,7 +1514,13 @@
         const photoScreen = prop.querySelector(".prop-photo-screen");
         if (photoScreen) drawPhotoFrameImage(context, prop, photoScreen, boardRect);
       });
-    noteImages.forEach((image) => drawDomImage(context, image, boardRect));
+    noteImages
+      .sort(
+        (a, b) =>
+          Number(a.closest(".note")?.style.zIndex || 0) -
+          Number(b.closest(".note")?.style.zIndex || 0),
+      )
+      .forEach((image) => drawDomImage(context, image, boardRect));
 
     return canvas;
   }
@@ -1435,7 +1539,9 @@
       const link = document.createElement("a");
       link.download = `morningnote-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
       link.href = URL.createObjectURL(imageBlob);
+      document.body.append(link);
       link.click();
+      link.remove();
       window.setTimeout(() => URL.revokeObjectURL(link.href), 1_000);
       showStatus("บันทึกภาพโต๊ะทำงานแล้ว");
     } catch (error) {
@@ -1450,21 +1556,29 @@
 
   window.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (document.querySelector("dialog[open]") || document.body.classList.contains("tutorial-active")) {
+      return;
+    }
     if (!dock.hidden) setDockOpen(false);
     else select(null);
   });
 
   window.addEventListener("resize", () => {
     syncSceneClipBounds();
+    if (scene.clientWidth <= 0 || scene.clientHeight <= 0) return;
     props.forEach((p) => {
-      clampProp(p);
+      applyPropResponsive(p);
       const el = elementFor(p.id);
       if (el) apply(p, el);
     });
-    save();
+    if (props.length > 0) save();
   });
 
   syncSceneClipBounds();
+  if (props.length > 0) {
+    props.forEach(applyPropResponsive);
+    save();
+  }
   renderTabs();
   renderItems();
   renderProps();
